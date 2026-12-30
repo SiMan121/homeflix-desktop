@@ -667,6 +667,7 @@ function serveFile(req, res, file, type) {
 
 /* ---- music (songs, albums, playlists) lives in music.js ---- */
 const music = require('./music')({ cfg, DATA, CACHE, sendJSON: (...a) => sendJSON(...a), readBody: (...a) => readBody(...a), serveFile, FFMPEG_BIN, hasFFmpeg: FFMPEG });
+const albumlists = require('./albumlists')({ DATA, sendJSON: (...a) => sendJSON(...a), readBody: (...a) => readBody(...a), albums: () => music.albums() });
 const wishlist = require('./wishlist')({ DATA, sendJSON: (...a) => sendJSON(...a), readBody: (...a) => readBody(...a), can: (hf, c) => can(hf, c), movies: () => LIB.movies, albums: () => music.albums(), tmdb: (p, q) => tmdb(p, q), hasTmdb: () => !!(cfg.tmdbApiKey && cfg.tmdbApiKey.trim()) });
 const watchlist = require('./watchlist')({ DATA, sendJSON: (...a) => sendJSON(...a), readBody: (...a) => readBody(...a), can: (hf, c) => can(hf, c), lib: () => LIB });
 
@@ -1385,6 +1386,7 @@ const server = http.createServer(async (req, res) => {
     if (await music.handle(req, res, u, p, hf)) return;
     if (await wishlist.handle(req, res, u, p, hf)) return;
     if (await watchlist.handle(req, res, u, p, hf)) return;
+    if (await albumlists.handle(req, res, u, p, hf)) return;
     if (await fm.handle(req, res, u, p, hf)) return; // v3.0 file manager (admin check is inside fm.js)
     if (await dl.handle(req, res, u, p, hf)) return; // v3.0 downloads
 
@@ -1435,6 +1437,7 @@ const server = http.createServer(async (req, res) => {
         for (const k of Object.keys(PROG)) if (k.toLowerCase() === nm) delete PROG[k];
         saveProgSoon();
         music.forgetUser(body.name);
+        albumlists.forgetUser(body.name);
       }
       if (!auth.count() && cfg.remote) { cfg.remote = false; saveConfig(); setTimeout(applyBind, 300); }
       return sendJSON(res, { ok: true, users });

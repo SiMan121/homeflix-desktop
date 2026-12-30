@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const createSongCache = require('./songcache');
 
 const AUDIO = new Set(['.mp3', '.m4a', '.aac', '.flac', '.wav', '.ogg', '.oga', '.opus', '.wma', '.aiff', '.aif', '.alac', '.ape', '.wv']);
 const MIME = {
@@ -57,6 +58,8 @@ module.exports = function createMusic(ctx) {
   const artistId = (name) => hash('r:' + norm2(name));
   const artistPhotoFile = (id) => path.join(ART_DIR, 'artist-' + id + '.jpg');
   const ARTIST_LOCAL = ['artist.jpg', 'artist.jpeg', 'artist.png', 'artist.webp'];
+
+  const songs = createSongCache();
 
   let LIB = { tracks: [], albums: [], artists: [], files: new Map(), byId: new Map(), albumById: new Map(), artistById: new Map() };
   const status = { scanning: false, done: 0, total: 0, warnings: [], art: { running: false, done: 0, total: 0 } };
@@ -222,6 +225,7 @@ module.exports = function createMusic(ctx) {
     const artists = [...artistMap.values()];
     const artistById = new Map(artists.map((x) => [x.id, x]));
     LIB = { tracks, albums, artists, files, byId, albumById, artistById, version: Date.now() };
+    songs.clear(); // files may have changed
     decorate();
     lookupArt().catch(() => {});
   }
@@ -248,7 +252,8 @@ module.exports = function createMusic(ctx) {
     }
     for (const ar of LIB.artists) {
       ar.skipArt = !!artDB.skipArtists[artistKey(ar.name)];
-      ar.photo = !!artistLocalFile(ar) || hasFile(artistPhotoFile(ar.id));
+      ar.localFile = artistLocalFile(ar); // looked up once here: asking again on every request would wake (and wait for) sleeping drives
+      ar.photo = !!ar.localFile || hasFile(artistPhotoFile(ar.id));
     }
   }
 
@@ -291,7 +296,7 @@ module.exports = function createMusic(ctx) {
   function artistPhotoFor(id) {
     const ar = LIB.artistById.get(id);
     if (!ar) return null;
-    return artistLocalFile(ar) || (hasFile(artistPhotoFile(id)) ? artistPhotoFile(id) : null);
+    return ar.localFile || (hasFile(artistPhotoFile(id)) ? artistPhotoFile(id) : null);
   }
 
   /* ---- the online lookup ---- */
@@ -413,6 +418,36 @@ module.exports = function createMusic(ctx) {
     p.on('error', () => res.end());
   }
 
+  /* ---- the song file: from memory when it was read ahead, otherwise from the drive. Never blocks the whole server while a
+     sleeping drive wakes up. ---- */
+  async function sendSong(req, res, file, type) {
+    let gone = false;
+    res.on('close', () => { gone = true; });
+    const buf = await songs.get(file);
+    let size;
+    if (buf) size = buf.length;
+    else { try { size = (await fs.promises.stat(file)).size; } catch { if (!gone) { res.writeHead(404); res.end('File missing'); } return; } }
+    if (gone) return;
+    let start = 0, end = size - 1, code = 200;
+    const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' };
+    const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+    if (m && (m[1] !== '' || m[2] !== '')) {
+      if (m[1] === '') start = Math.max(0, size - parseInt(m[2], 10));
+      else { start = parseInt(m[1], 10); if (m[2]) end = Math.min(parseInt(m[2], 10), size - 1); }
+      if (start > end || start >= size) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+      code = 206;
+      headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+    }
+    headers['Content-Length'] = end - start + 1;
+    res.writeHead(code, headers);
+    if (req.method === 'HEAD' || size === 0) return res.end();
+    if (buf) return res.end(buf.subarray(start, end + 1));
+    const stream = fs.createReadStream(file, { start, end });
+    stream.pipe(res);
+    res.on('close', () => stream.destroy());
+    stream.on('error', () => res.destroy());
+  }
+
   /* ---- playlists (each person has their own) ---- */
   const plOf = (user) => (playlists[user] = playlists[user] || []);
   const plView = (p) => ({ id: p.id, name: p.name, trackIds: p.trackIds, updated: p.updated });
@@ -426,7 +461,7 @@ module.exports = function createMusic(ctx) {
         return sendJSON(res, { scanning: false, done: 0, total: 0, version: 0, warnings: [], folders: [], admin: false, hasMusic: false, artVersion, artLookup: { running: false, done: 0, total: 0 }, lookupOn: false, artists: [], tracks: [], albums: [] }), true;
       }
       if (p === '/api/playlists' && req.method === 'GET') return sendJSON(res, { playlists: [] }), true;
-      if (p === '/api/playlists' || p === '/api/music/art' || /^\/audio\//.test(p)) return sendJSON(res, { error: 'Your account does not have access to this' }, 403), true;
+      if (p === '/api/playlists' || p === '/api/music/art' || p === '/api/music/ready' || /^\/audio\//.test(p)) return sendJSON(res, { error: 'Your account does not have access to this' }, 403), true;
     }
     if (p === '/api/music' && req.method === 'GET') {
       const slim = u.searchParams.get('meta') === '1';
@@ -434,7 +469,7 @@ module.exports = function createMusic(ctx) {
         scanning: status.scanning, done: status.done, total: status.total, version: LIB.version || 0,
         warnings: hf.local ? status.warnings : [], folders: hf.local ? (cfg.musicFolders || []) : [],
         admin: !!hf.admin, hasMusic: (cfg.musicFolders || []).length > 0, artVersion, artLookup: status.art, lookupOn: cfg.musicLookup !== false,
-        artists: slim ? [] : LIB.artists.map((x) => ({ id: x.id, name: x.name, photo: x.photo, local: !!artistLocalFile(x), skipArt: x.skipArt })),
+        artists: slim ? [] : LIB.artists.map((x) => ({ id: x.id, name: x.name, photo: x.photo, local: !!x.localFile, skipArt: x.skipArt })),
         tracks: slim ? [] : LIB.tracks, albums: slim ? [] : LIB.albums,
       }), true;
     }
@@ -444,7 +479,7 @@ module.exports = function createMusic(ctx) {
       const ext = path.extname(f.file).toLowerCase();
       const ios = u.searchParams.get('client') === 'ios';
       if ((ios ? NO_IOS : NO_WEB).has(ext)) { transcode(req, res, f.file); return true; }
-      serveFile(req, res, f.file, MIME[ext] || 'audio/mpeg');
+      await sendSong(req, res, f.file, MIME[ext] || 'audio/mpeg');
       return true;
     }
     if ((m = p.match(/^\/img\/([a-f0-9]{12})\/art$/))) {
@@ -452,6 +487,14 @@ module.exports = function createMusic(ctx) {
       if (!dest) { res.writeHead(404, { 'Cache-Control': 'no-cache' }); res.end(); return true; }
       serveFile(req, res, dest, 'image/jpeg');
       return true;
+    }
+    // "These songs are coming up": read them into memory now, while the current one plays.
+    if (p === '/api/music/ready' && req.method === 'POST') {
+      let b;
+      try { b = JSON.parse(await readBody(req, 5000)); } catch { b = null; }
+      const files = [].concat((b && b.ids) || []).slice(0, 3).map((id) => LIB.files.get(String(id))).filter(Boolean).map((f) => f.file);
+      songs.want(files);
+      return sendJSON(res, { ok: true }), true;
     }
     if (p === '/api/music/art' && req.method === 'POST') {
       if (!hf.admin) return sendJSON(res, { error: 'Only an administrator can do that' }, 403), true;

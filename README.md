@@ -192,3 +192,10 @@ To publish a new version: change `"version"` in `package.json` and push to `main
 (`.github/workflows/release.yml`) and publishes it as a release. No unzipping, no `build.bat`.
 
 `build.bat` still works if you ever want to build the installer on your own computer.
+
+## New in 3.5
+
+- **Album lists** (Music > Albums): make your own rows of albums, like collections in Steam. Drag the dots next to a list's name to move the whole list, drag albums inside a list or into another one, or press **Rearrange** for arrow buttons. The + on any album adds it to a list. Lists belong to your account and show up on the phone and the TV.
+- **Songs flow into each other.** The next song is fetched while the current one plays and starts exactly when it ends.
+- **Sleeping drives:** the server reads the next two songs into memory ahead of time, so only the very first song has to wait for a drive to wake up. A sleeping drive no longer holds up the rest of HomeFlix either.
+- Every row keeps its space on the left.

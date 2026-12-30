@@ -21,7 +21,7 @@ const storeGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k))
 const storeSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
 /* ------------------------------------------------------------ data */
-const D = { tracks: [], albums: [], byId: new Map(), albumById: new Map(), artists: [], playlists: [], loaded: false, scanning: false, done: 0, total: 0, version: 0, artVer: 0, artInfo: new Map(), admin: false, lookupOn: true, artRun: null };
+const D = { tracks: [], albums: [], byId: new Map(), albumById: new Map(), artists: [], playlists: [], lists: [], loaded: false, scanning: false, done: 0, total: 0, version: 0, artVer: 0, artInfo: new Map(), admin: false, lookupOn: true, artRun: null };
 let ui = storeGet('hf_music_ui', { tab: 'albums' });
 let nav = { album: null, artist: null, playlist: null };
 let mainEl = null, query = '', pollT = null;
@@ -50,6 +50,7 @@ async function loadMusic() {
     D.loaded = true;
   } catch { /* offline: keep what we have */ }
   try { D.playlists = (await (await fetch('/api/playlists')).json()).playlists || []; } catch { /* ignore */ }
+  try { D.lists = (await (await fetch('/api/albumlists')).json()).lists || []; } catch { /* ignore */ }
   clearTimeout(pollT);
   if (D.scanning || (D.artRun && D.artRun.running)) pollT = setTimeout(async () => { await loadMusic(); if (mainEl && mainEl.isConnected) draw(); }, 4000);
 }
@@ -74,8 +75,11 @@ const artTools = (kind, id, skip, isOnline) => !D.admin ? null : el('div', { cla
 const cover = (albumId, cls = '') => el('div', { class: 'm-cover ' + cls }, el('span', {}, '♪'), el('img', { src: art(albumId), loading: 'lazy', alt: '', onerror: (e) => e.target.remove() }));
 
 /* ------------------------------------------------------------ player */
-const audio = new Audio();
-audio.preload = 'auto';
+// Two players take turns: while one plays, the other already holds the next song, so it can start without a gap.
+const mkAudio = () => { const a = new Audio(); a.preload = 'auto'; return a; };
+let audio = mkAudio(), spare = mkAudio();
+let readyId = null;   // the song waiting in `spare`
+let swapT = null;     // timer that starts it right as the current song ends
 const P = Object.assign({ queue: [], order: [], pos: -1, shuffle: false, repeat: 'off', vol: 1 }, storeGet('hf_music_player', {}));
 let restoreAt = P.time || 0;
 const cur = () => (P.pos >= 0 ? D.byId.get(P.order[P.pos]) : null);
@@ -107,24 +111,24 @@ function eqGraph() { // built only once the equalizer is first switched on: afte
   if (!AC) return false;
   try {
     eqCtx = new AC();
-    const src = eqCtx.createMediaElementSource(audio);
     eqPre = eqCtx.createGain();
     eqFilters = EQ_BANDS.map((f, i) => { const b = eqCtx.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === EQ_BANDS.length - 1 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.1; return b; });
-    let node = src; node.connect(eqPre); node = eqPre;
+    for (const a of [audio, spare]) eqCtx.createMediaElementSource(a).connect(eqPre);
+    let node = eqPre;
     for (const b of eqFilters) { node.connect(b); node = b; }
     node.connect(eqCtx.destination);
     return true;
   } catch { eqCtx = null; return false; }
 }
-function eqApply() {
-  if (!EQ.on && !eqCtx) return;
+function eqApply(always) {
+  if (!EQ.on && !eqCtx && !always) return;
   if (!eqGraph()) { EQ.on = false; return; }
   const k = EQ.on ? 1 : 0;
   eqFilters.forEach((b, i) => { b.gain.value = EQ.gains[i] * k; });
   eqPre.gain.value = Math.pow(10, (EQ.on ? EQ.pre : 0) / 20);
   if (eqCtx.state === 'suspended') eqCtx.resume().catch(() => {});
 }
-audio.addEventListener('play', () => { if (eqCtx && eqCtx.state === 'suspended') eqCtx.resume().catch(() => {}); });
+for (const a of [audio, spare]) a.addEventListener('play', () => { if (eqCtx && eqCtx.state === 'suspended') eqCtx.resume().catch(() => {}); });
 function openEq() {
   const old = $('#meq');
   if (old) { old.remove(); return; }
@@ -159,7 +163,12 @@ function openEq() {
   document.body.append(box);
   sync();
 }
-if (EQ.on) { /* the browser only lets audio start after a click, so the graph is rebuilt on the first play */ audio.addEventListener('play', () => eqApply(), { once: true }); }
+// On a computer both players always go through one mixer, so songs can follow each other without a gap. Phones' browsers
+// stop such a mixer when the screen locks, so there it is only used when the equalizer is on.
+const MIXER = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+// (the browser only lets audio start after a click, so this is set up on the first play)
+if (EQ.on || MIXER) audio.addEventListener('play', () => eqApply(true), { once: true });
+document.addEventListener('click', () => { if (eqCtx && eqCtx.state === 'suspended') eqCtx.resume().catch(() => {}); });
 
 function reorder(keepId) {
   P.order = P.queue.slice();
@@ -182,21 +191,86 @@ function load(autoplay) {
   const t = cur();
   if (!t) { drawBar(); return; }
   if (window.HFPauseVideo) window.HFPauseVideo();
+  cancelSwap();
+  if (!spare.paused) spare.pause();
+  if (autoplay && readyId === t.id && spare.readyState >= 3) { // it was waiting already: start it at once
+    const old = audio;
+    old.pause();
+    startSpare();
+    return;
+  }
+  dropSpare();
   audio.src = `/audio/${t.id}`;
   if (restoreAt && !autoplay) { const at = restoreAt; audio.addEventListener('loadedmetadata', () => { try { audio.currentTime = at; } catch { /* ignore */ } }, { once: true }); }
   restoreAt = 0;
   if (autoplay) audio.play().catch(() => {});
+  nowPlaying(t);
+}
+function nowPlaying(t) {
   setSession(t);
   drawBar();
   savePlayer();
   if (mainEl && mainEl.isConnected) markNow();
 }
+
+/* ---- songs flow into each other: the next one is fetched early and started exactly when this one ends ---- */
+// Seconds between telling a waiting player to start and hearing it. Through the mixer it is next to nothing (measured);
+// without it the browser first has to open a new sound output.
+const swapLead = () => (eqCtx && eqCtx.state === 'running' ? 0.002 : 0.03);
+function nextPos() { // where the player goes when this song ends by itself (-1: it stops, or it is not known yet)
+  if (P.pos < 0) return -1;
+  if (P.repeat === 'one') return P.pos;
+  if (P.pos + 1 < P.order.length) return P.pos + 1;
+  return P.repeat === 'all' && !P.shuffle && P.order.length ? 0 : -1;
+}
+function dropSpare() { if (readyId) { readyId = null; spare.pause(); spare.removeAttribute('src'); spare.load(); } }
+function cancelSwap() { clearTimeout(swapT); swapT = null; }
+let toldServer = '';
+function prepareNext() {
+  if (!cur() || !audio.src) return;
+  // ask the server to read the next songs into memory now, so a drive that goes to sleep again does not matter
+  const soon = P.repeat === 'one' ? [] : P.order.slice(P.pos + 1, P.pos + 3);
+  if (P.repeat === 'all' && !P.shuffle && soon.length < 2) soon.push(...P.order.slice(0, 2 - soon.length));
+  if (soon.length && soon.join() !== toldServer) {
+    toldServer = soon.join();
+    fetch('/api/music/ready', { method: 'POST', headers: POST, body: JSON.stringify({ ids: soon }) }).catch(() => { toldServer = ''; });
+  }
+  const p = nextPos();
+  const id = p >= 0 ? P.order[p] : null;
+  if (id === readyId) return;
+  cancelSwap();
+  dropSpare();
+  if (!id || !spare.paused) return; // the previous song is still sounding its last moment: tried again shortly
+  readyId = id;
+  spare.src = `/audio/${id}`;
+  spare.load();
+}
+function startSpare() {
+  const old = audio;
+  audio = spare; spare = old; readyId = null; toldServer = '';
+  audio.volume = P.vol;
+  audio.play().catch(() => {});
+  nowPlaying(cur());
+}
+function planSwap() {
+  if (swapT || audio.paused || !readyId || spare.readyState < 3 || !isFinite(audio.duration)) return;
+  const left = audio.duration - audio.currentTime;
+  if (left > 1.2 || left <= 0) return;
+  swapT = setTimeout(() => {
+    swapT = null;
+    const p = nextPos();
+    if (audio.paused || audio.seeking || p < 0 || P.order[p] !== readyId || audio.duration - audio.currentTime > 0.5) return;
+    P.pos = p;
+    startSpare();
+  }, Math.max(0, (left - swapLead()) * 1000));
+}
+
 function next(auto) {
   if (!P.order.length) return;
   if (auto && P.repeat === 'one') { audio.currentTime = 0; audio.play().catch(() => {}); return; }
   if (P.pos + 1 < P.order.length) P.pos++;
   else if (P.repeat === 'all') { if (P.shuffle) reorder(); P.pos = 0; }
-  else { if (auto) audio.pause(); return; } // end of the queue
+  else { if (auto) { audio.pause(); drawBar(); savePlayer(); if (mainEl && mainEl.isConnected) markNow(); } return; } // end of the queue
   load(true);
 }
 function prev() {
@@ -217,16 +291,21 @@ function addQueue(id) {
   drawBar(); savePlayer(); toast('Added to the queue');
 }
 
-audio.addEventListener('ended', () => next(true));
-audio.addEventListener('play', () => { drawBar(); if (mainEl && mainEl.isConnected) markNow(); });
-audio.addEventListener('pause', () => { drawBar(); savePlayer(); });
-audio.addEventListener('timeupdate', () => {
+// both players report here; only the one you are hearing counts
+const on = (name, fn) => { for (const a of [audio, spare]) a.addEventListener(name, () => { if (a === audio) fn(); }); };
+on('ended', () => { cancelSwap(); next(true); });
+on('play', () => { drawBar(); if (mainEl && mainEl.isConnected) markNow(); });
+on('playing', () => prepareNext());
+on('pause', () => { cancelSwap(); if (audio.ended) return; drawBar(); savePlayer(); });
+on('seeking', cancelSwap);
+on('timeupdate', () => {
+  if (!audio.paused) { prepareNext(); planSwap(); }
   const seek = $('#mseek'); const t = cur();
   if (seek && !seek.dataset.drag && t) { seek.max = audio.duration && isFinite(audio.duration) ? audio.duration : t.duration || 0; seek.value = audio.currentTime; }
   const te = $('#mtime'); if (te && t) te.textContent = `${fmt(audio.currentTime)} / ${fmt(audio.duration && isFinite(audio.duration) ? audio.duration : t.duration)}`;
   if (Math.floor(audio.currentTime) % 5 === 0) savePlayer();
 });
-audio.addEventListener('error', () => { if (cur()) { toast('Could not play “' + cur().title + '”. Skipping.'); setTimeout(() => next(true), 800); } });
+on('error', () => { if (cur() && audio.getAttribute('src')) { toast('Could not play “' + cur().title + '”. Skipping.'); setTimeout(() => next(true), 800); } });
 
 function setSession(t) {
   if (!('mediaSession' in navigator)) return;
@@ -314,6 +393,152 @@ function addToPlaylist(trackIds, anchor) {
   setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
 }
 
+/* ------------------------------------------------------------ album lists: your own rows of albums, in your own order */
+let listChain = Promise.resolve(), listPending = 0;
+function listPost(body) { // one at a time and in order; only the last answer is shown, so quick clicks don't jump back
+  listPending++;
+  const job = listChain.then(async () => {
+    let r, j;
+    try {
+      r = await fetch('/api/albumlists', { method: 'POST', headers: POST, body: JSON.stringify(body) });
+      j = await r.json().catch(() => ({}));
+    } catch { j = { error: 'Could not reach HomeFlix' }; } finally { listPending--; }
+    if (!r || !r.ok) { toast(j.error || 'Something went wrong'); throw new Error(j.error); }
+    if (!listPending) D.lists = j.lists || D.lists;
+    return j;
+  });
+  listChain = job.catch(() => {});
+  return job;
+}
+// change it on screen straight away, then save; if saving fails, show what the server really has
+async function listSave(body) {
+  draw();
+  try { await listPost(body); } catch { await loadMusic(); draw(); }
+}
+const moved = (arr, from, to) => { const a = arr.slice(); const [x] = a.splice(from, 1); a.splice(to, 0, x); return a; };
+function moveList(from, to) {
+  if (from < 0 || from === to || to < 0 || to >= D.lists.length) return;
+  D.lists = moved(D.lists, from, to);
+  listSave({ action: 'order', ids: D.lists.map((l) => l.id) });
+}
+function setListAlbums(l, ids) {
+  l.albumIds = ids;
+  const live = D.lists.find((x) => x.id === l.id);
+  if (live) live.albumIds = ids;
+  listSave({ action: 'set', id: l.id, albumIds: ids });
+}
+async function newList(albumIds) {
+  const n = prompt('Name for the new list:');
+  if (!n || !n.trim()) return null;
+  const j = await listPost({ action: 'create', name: n.trim(), albumIds: albumIds || [] });
+  if (mainEl && mainEl.isConnected) draw();
+  return D.lists.find((l) => l.id === j.id) || null;
+}
+function addToList(albumId, anchor) { // small menu next to the button: tick the lists this album belongs to
+  document.querySelectorAll('.m-pop').forEach((x) => x.remove());
+  const pop = el('div', { class: 'm-pop' }, el('div', { class: 'm-ph' }, 'Album lists'),
+    ...D.lists.map((l) => {
+      const has = l.albumIds.includes(albumId);
+      return el('button', { onclick: async () => { pop.remove(); await listPost({ action: has ? 'remove' : 'add', id: l.id, albumIds: [albumId] }); toast(has ? `Removed from “${l.name}”` : `Added to “${l.name}”`); draw(); } }, (has ? '✓ ' : '') + l.name);
+    }),
+    el('button', { class: 'new', onclick: () => { pop.remove(); newList([albumId]).catch(() => {}); } }, '＋ New list…'));
+  document.body.append(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - 240)) + 'px';
+  pop.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - pop.offsetHeight - 90)) + 'px';
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+}
+function pickAlbums(l) { // choose many albums at once
+  const chosen = new Set(l.albumIds);
+  const grid = el('div', { class: 'm-pickgrid' });
+  const count = el('span', { class: 'm-ca' });
+  const paint = () => { count.textContent = chosen.size + (chosen.size === 1 ? ' album' : ' albums'); };
+  const fill = (q) => grid.replaceChildren(...D.albums.filter((a) => !q || (a.title + ' ' + a.artist).toLowerCase().includes(q)).map((a) => {
+    const c = el('button', { class: 'm-pick' + (chosen.has(a.id) ? ' on' : ''), title: `${a.title} · ${a.artist}`, onclick: () => { if (chosen.has(a.id)) chosen.delete(a.id); else chosen.add(a.id); c.classList.toggle('on', chosen.has(a.id)); paint(); } },
+      cover(a.id), el('div', { class: 'm-ct' }, a.title), el('div', { class: 'm-ca' }, a.artist));
+    return c;
+  }));
+  const close = () => { box.remove(); document.removeEventListener('keydown', esc); };
+  const esc = (e) => { if (e.key === 'Escape') close(); };
+  const box = el('div', { class: 'm-dlg', onclick: (e) => { if (e.target === box) close(); } }, el('div', { class: 'm-dlgin' },
+    el('div', { class: 'm-dlgtop' }, el('h2', {}, l.name), count,
+      el('input', { type: 'search', placeholder: 'Search albums', oninput: (e) => fill(e.target.value.trim().toLowerCase()) }),
+      el('button', { class: 'btn ghost small', onclick: close }, 'Cancel'),
+      el('button', { class: 'btn primary small', onclick: () => {
+        close(); // albums already in the list keep their order; new ones go to the end
+        setListAlbums(l, [...l.albumIds.filter((id) => chosen.has(id)), ...[...chosen].filter((id) => !l.albumIds.includes(id))]);
+      } }, 'Save')), grid));
+  fill(''); paint();
+  document.addEventListener('keydown', esc);
+  document.body.append(box);
+}
+let drag = null; // { kind: 'list'|'album', list, id }
+let arranging = false;
+function listShelf(l, i) {
+  const isDrag = (k) => drag && drag.kind === k;
+  const cards = l.albumIds.map((id) => D.albumById.get(id)).filter(Boolean).map((a, n) => {
+    const c = albumCard(a);
+    c.draggable = true;
+    const shift = (d) => { const from = l.albumIds.indexOf(a.id), to = from + d; if (to >= 0 && to < l.albumIds.length) setListAlbums(l, moved(l.albumIds, from, to)); };
+    if (arranging) c.append(el('div', { class: 'm-arr' },
+      el('button', { title: 'Move left', disabled: n === 0, onclick: (e) => { e.stopPropagation(); shift(-1); } }, '←'),
+      el('button', { title: 'Remove from this list', onclick: (e) => { e.stopPropagation(); setListAlbums(l, l.albumIds.filter((x) => x !== a.id)); } }, '✕'),
+      el('button', { title: 'Move right', disabled: n === l.albumIds.length - 1, onclick: (e) => { e.stopPropagation(); shift(1); } }, '→')));
+    c.addEventListener('dragstart', (e) => { drag = { kind: 'album', list: l, id: a.id }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', a.title); e.stopPropagation(); });
+    c.addEventListener('dragend', () => { drag = null; clearDrop(); });
+    c.addEventListener('dragover', (e) => { if (!isDrag('album')) return; e.preventDefault(); e.stopPropagation(); clearDrop(); c.classList.add('drop'); });
+    c.addEventListener('drop', (e) => { if (!isDrag('album')) return; e.preventDefault(); e.stopPropagation(); dropAlbum(l, a.id); });
+    return c;
+  });
+  const track = el('div', { class: 'track', 'data-list': l.id }, ...(cards.length ? cards : [el('button', { class: 'm-emptylist', onclick: () => pickAlbums(l) }, '＋ Choose albums')]));
+  const by = (d) => track.scrollBy({ left: d * track.clientWidth * 0.85, behavior: 'smooth' });
+  const handle = el('span', { class: 'm-grip', draggable: 'true', title: 'Drag to move this list' }, '⠿');
+  const sec = el('section', { class: 'row m-shelf' },
+    el('div', { class: 'm-shead' }, handle, el('h2', {}, l.name),
+      el('div', { class: 'm-sbtns' },
+        el('button', { title: 'Move this list up', disabled: i === 0, onclick: () => moveList(i, i - 1) }, '↑'),
+        el('button', { title: 'Move this list down', disabled: i === D.lists.length - 1, onclick: () => moveList(i, i + 1) }, '↓'),
+        el('button', { title: 'Move this list to the top', disabled: i === 0, onclick: () => moveList(i, 0) }, '⤒'),
+        el('button', { onclick: () => pickAlbums(l) }, '＋ Albums'),
+        el('button', { onclick: async () => { const n = prompt('Rename list:', l.name); if (n && n.trim()) { await listPost({ action: 'rename', id: l.id, name: n.trim() }); draw(); } } }, 'Rename'),
+        el('button', { onclick: async () => { if (confirm(`Delete the list “${l.name}”? Your albums are not deleted.`)) { await listPost({ action: 'delete', id: l.id }); draw(); } } }, 'Delete'))),
+    el('div', { class: 'trackwrap' }, el('button', { class: 'arrow l', onclick: () => by(-1) }, '‹'), track, el('button', { class: 'arrow r', onclick: () => by(1) }, '›')));
+  handle.addEventListener('dragstart', (e) => { drag = { kind: 'list', id: l.id }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', l.name); });
+  handle.addEventListener('dragend', () => { drag = null; clearDrop(); });
+  sec.addEventListener('dragover', (e) => { if (!drag) return; e.preventDefault(); clearDrop(); sec.classList.add('drop'); });
+  sec.addEventListener('drop', (e) => {
+    if (!drag) return;
+    e.preventDefault();
+    if (drag.kind === 'list') { const from = D.lists.findIndex((x) => x.id === drag.id); drag = null; moveList(from, i); }
+    else dropAlbum(l, null);
+  });
+  return sec;
+}
+const clearDrop = () => document.querySelectorAll('.music .drop').forEach((x) => x.classList.remove('drop'));
+function dropAlbum(l, onId) { // onto another album: take its place; onto the row: go to the end
+  const { list: from, id } = drag;
+  drag = null; clearDrop();
+  if (id === onId) return;
+  if (from === l) {
+    const a = l.albumIds.indexOf(id), b = onId ? l.albumIds.indexOf(onId) : l.albumIds.length - 1;
+    if (a !== b) setListAlbums(l, moved(l.albumIds, a, b));
+    return;
+  }
+  // from one list to another: it moves
+  if (!l.albumIds.includes(id)) { const at = onId ? l.albumIds.indexOf(onId) : l.albumIds.length; setListAlbums(l, [...l.albumIds.slice(0, at), id, ...l.albumIds.slice(at)]); }
+  setListAlbums(from, from.albumIds.filter((x) => x !== id));
+}
+function albumsHome(q) {
+  if (q) return albumsGrid(q);
+  return el('div', { class: arranging ? 'arranging' : '' },
+    el('div', { class: 'm-btns' },
+      el('button', { class: 'btn ghost small', onclick: () => newList([]).then((l) => { if (l) pickAlbums(l); }).catch(() => {}) }, '＋ New list'),
+      D.lists.length ? el('button', { class: 'btn small ' + (arranging ? 'primary' : 'ghost'), onclick: () => { arranging = !arranging; draw(); } }, arranging ? 'Done' : 'Rearrange') : null),
+    ...D.lists.map(listShelf),
+    D.lists.length ? el('h2', { class: 'm-all' }, 'All albums') : null,
+    albumsGrid(''));
+}
+
 /* ------------------------------------------------------------ screens */
 const match = (t, q) => !q || (t.title + ' ' + t.artist + ' ' + t.album).toLowerCase().includes(q);
 
@@ -333,8 +558,8 @@ const playBtns = (ids) => el('div', { class: 'm-btns' },
   el('button', { class: 'btn ghost', onclick: () => playIds(ids, null, true) }, '🔀 Shuffle'));
 
 function albumCard(a) {
-  return el('div', { class: 'm-card', tabindex: 0, onclick: () => { nav = { album: a.id }; draw(); }, onkeydown: (e) => { if (e.key === 'Enter') { nav = { album: a.id }; draw(); } } },
-    cover(a.id), el('div', { class: 'm-ct' }, a.title), el('div', { class: 'm-ca' }, a.artist + (a.year ? ' · ' + a.year : '')));
+  return el('div', { class: 'm-card', tabindex: 0, onclick: () => { nav = { album: a.id }; draw(); }, onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) { nav = { album: a.id }; draw(); } } },
+    cover(a.id), el('button', { class: 'm-addl', title: 'Album lists', onclick: (e) => { e.stopPropagation(); addToList(a.id, e.currentTarget); } }, '＋'), el('div', { class: 'm-ct' }, a.title), el('div', { class: 'm-ca' }, a.artist + (a.year ? ' · ' + a.year : '')));
 }
 
 function albumView(a) {
@@ -345,7 +570,7 @@ function albumView(a) {
     el('div', { class: 'm-head' }, cover(a.id, 'lg'),
       el('div', {}, el('h1', {}, a.title),
         el('div', { class: 'm-sub' }, el('a', { href: '#', onclick: (e) => { e.preventDefault(); nav = { artist: a.artist }; draw(); } }, a.artist), `${a.year ? ' · ' + a.year : ''} · ${ts.length} songs · ${fmtLong(a.duration)}`),
-        playBtns(a.trackIds), artTools('album', a.id, a.skipArt, a.art === 'online'))),
+        playBtns(a.trackIds), el('div', { class: 'm-btns' }, el('button', { class: 'btn ghost small', onclick: (e) => { e.stopPropagation(); addToList(a.id, e.currentTarget); } }, '＋ Album lists')), artTools('album', a.id, a.skipArt, a.art === 'online'))),
     el('div', { class: 'm-list' }, ...ts.map((t, i) => [multiDisc && (i === 0 || ts[i - 1].disc !== t.disc) ? el('div', { class: 'm-disc' }, 'Disc ' + t.disc) : null, trackRow(t, ts, i, { number: true, noArtist: new Set(ts.map((x) => x.artist)).size === 1 })])));
 }
 function artistView(name) {
@@ -396,6 +621,7 @@ function songsList(q) {
 
 function draw() {
   if (!mainEl) return;
+  const at = new Map([...mainEl.querySelectorAll('[data-list]')].map((t) => [t.dataset.list, t.scrollLeft]));
   mainEl.replaceChildren();
   const q = query;
   if (!D.loaded) { mainEl.append(el('div', { class: 'empty' }, el('p', {}, 'Loading your music…'))); return; }
@@ -415,9 +641,10 @@ function draw() {
         el('button', { onclick: openEq }, '🎚 Equalizer'),
         window.HFWishlist ? el('button', { onclick: () => HFWishlist.open('album') }, '♡ Wishlist') : null),
       D.scanning ? el('span', { class: 'm-scan' }, `Reading songs… ${D.done}/${D.total}`) : (D.artRun && D.artRun.running ? el('span', { class: 'm-scan' }, `Finding pictures… ${D.artRun.done}/${D.artRun.total}`) : null)));
-    wrap.append(ui.tab === 'albums' ? albumsGrid(q) : ui.tab === 'artists' ? artistsList(q) : ui.tab === 'songs' ? songsList(q) : playlistsList());
+    wrap.append(ui.tab === 'albums' ? albumsHome(q) : ui.tab === 'artists' ? artistsList(q) : ui.tab === 'songs' ? songsList(q) : playlistsList());
   }
   mainEl.append(wrap);
+  for (const t of mainEl.querySelectorAll('[data-list]')) if (at.get(t.dataset.list)) t.scrollLeft = at.get(t.dataset.list);
   markNow();
 }
 
@@ -477,6 +704,24 @@ body.hasbar{padding-bottom:84px}
 .m-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:20px}
 .m-card{cursor:pointer;outline:none}
 .m-card:hover .m-cover,.m-card:focus .m-cover{outline:2px solid var(--text)}
+.m-card{position:relative}
+.m-addl{position:absolute;top:8px;right:8px;z-index:2;width:32px;height:32px;border-radius:50%;background:#000a;color:#fff;font-size:18px;opacity:0;transition:opacity .15s}
+.m-card:hover .m-addl,.m-card:focus-within .m-addl{opacity:1}.m-addl:hover{background:var(--accent)}
+.m-shelf{margin:0 0 14px;padding:0;border-radius:10px}.m-shelf .m-card{flex:0 0 auto;width:170px;scroll-snap-align:start}
+.m-shead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.m-shead h2{margin:0}
+.m-grip{cursor:grab;color:var(--muted);font-size:20px;user-select:none}.m-sbtns{display:flex;gap:2px;margin-left:6px;opacity:0;transition:opacity .15s}
+.m-shelf:hover .m-sbtns,.m-shelf:focus-within .m-sbtns,.arranging .m-sbtns{opacity:1}
+.m-sbtns button{color:var(--muted);font-size:13.5px;padding:5px 9px;border-radius:7px}.m-sbtns button:hover{background:var(--panel2);color:var(--text)}.m-sbtns button:disabled,.m-arr button:disabled{opacity:.25;pointer-events:none}
+.m-shelf.drop{outline:2px dashed var(--accent)}.m-card.drop .m-cover{outline:3px solid var(--accent)}
+.m-arr{display:flex;gap:4px;margin-top:6px}.m-arr button{flex:1;background:var(--panel2);color:var(--text);border-radius:6px;padding:6px 0}
+.m-emptylist{width:170px;height:170px;border:2px dashed var(--panel2);border-radius:8px;color:var(--muted)}.m-emptylist:hover{color:var(--text)}
+.m-all{margin:10px 0 14px;font-size:20px}
+.m-dlg{position:fixed;inset:0;z-index:90;background:#000c;display:flex;align-items:center;justify-content:center;padding:20px}
+.m-dlgin{background:var(--panel);border:1px solid var(--panel2);border-radius:14px;width:min(1000px,100%);height:min(760px,100%);display:flex;flex-direction:column;overflow:hidden}
+.m-dlgtop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 18px}.m-dlgtop h2{margin:0;font-size:20px}.m-dlgtop input{flex:1;min-width:140px;padding:9px 12px;border-radius:8px;background:var(--bg);color:var(--text);border:1px solid var(--panel2)}
+.m-pickgrid{overflow:auto;padding:4px 18px 18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px;align-content:start}
+.m-pick{text-align:left;min-width:0;color:var(--text);opacity:.6}.m-pick.on{opacity:1}.m-pick.on .m-cover{outline:3px solid var(--accent)}.m-pick .m-cover{margin:3px}
+@media (hover:none){.m-addl,.m-sbtns{opacity:1}}
 .m-ct{margin-top:8px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m-ca{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m-avatar{width:120px;height:120px;border-radius:50%;background:linear-gradient(135deg,#444469,#23233a);display:flex;align-items:center;justify-content:center;font-size:48px;font-weight:800;flex:0 0 120px;color:#cfcfe8}

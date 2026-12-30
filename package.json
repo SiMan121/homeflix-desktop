@@ -1,7 +1,7 @@
 {
   "name": "homeflix",
   "productName": "HomeFlix",
-  "version": "3.4.2",
+  "version": "3.5.0",
   "description": "Your own private Netflix-style app for the movies and TV shows on your computer",
   "author": "HomeFlix",
   "license": "UNLICENSED",
@@ -37,6 +37,8 @@
       "dl.js",
       "wishlist.js",
       "watchlist.js",
+      "albumlists.js",
+      "songcache.js",
       "public/**/*",
       "build/icon.png",
       "package.json"
