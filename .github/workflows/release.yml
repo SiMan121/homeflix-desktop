@@ -51,6 +51,19 @@ jobs:
         shell: bash
         run: for f in main.js preload.js server.js auth.js music.js fm.js dl.js wishlist.js watchlist.js; do node --check "$f"; done
 
+      - name: Tag this version
+        if: steps.ver.outputs.skip != 'true'
+        shell: bash
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          if git ls-remote --exit-code --tags origin "refs/tags/v${{ steps.ver.outputs.version }}" >/dev/null 2>&1; then
+            echo "Tag already exists."
+          else
+            git tag "v${{ steps.ver.outputs.version }}"
+            git push origin "v${{ steps.ver.outputs.version }}"
+          fi
+
       - name: Build the installer and publish it
         if: steps.ver.outputs.skip != 'true'
         env:
