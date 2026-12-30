@@ -30,7 +30,7 @@ jobs:
         run: |
           V=$(node -p "require('./package.json').version")
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if gh release view "v$V" >/dev/null 2>&1; then
+          if gh release view "v$V" --json assets --jq '.assets[].name' 2>/dev/null | grep -q "^latest.yml$"; then
             echo "Version $V is already released. Nothing to do (bump \"version\" in package.json to release a new one)."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
