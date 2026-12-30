@@ -1,0 +1,1571 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<title>HomeFlix</title>
+<style>
+:root{
+  --bg:#000; --panel:#111; --panel2:#1b1b1b; --text:#f4f4f7; --muted:#9b9bab;
+  --accent:#e50914; --accent2:#ff3b45; --radius:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;overflow-x:hidden}
+body.noscroll{overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.hidden{display:none!important}
+
+/* nav */
+#nav{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;gap:22px;padding:14px 4vw;
+  background:linear-gradient(to bottom,rgba(11,11,16,.95),rgba(11,11,16,0));transition:background .3s}
+#nav.scrolled{background:rgba(11,11,16,.97);box-shadow:0 2px 20px rgba(0,0,0,.5)}
+.card{-webkit-touch-callout:none}
+.brand{font-weight:900;letter-spacing:.06em;font-size:24px;color:var(--accent);cursor:pointer;text-transform:uppercase;user-select:none}
+#nav nav{display:flex;gap:6px}
+#nav nav button{padding:6px 12px;border-radius:6px;color:var(--muted);font-weight:600;font-size:15px}
+#nav nav button:hover{color:var(--text)}
+#nav nav button.active{color:var(--text)}
+.spacer{flex:1}
+#search{width:200px;max-width:40vw;background:rgba(0,0,0,.55);border:1px solid #3a3a48;color:var(--text);border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;transition:width .2s,border-color .2s}
+#search:focus{outline:none;width:280px;border-color:#7a7a90}
+#rescan,#gear{width:36px;height:36px;border-radius:50%;font-size:18px;color:var(--muted)}
+#logout{padding:7px 12px;border-radius:8px;font-size:13px;color:var(--muted);background:var(--panel2)}
+#logout:hover{color:var(--text)}
+#rescan:hover,#gear:hover{color:var(--text);background:var(--panel2)}
+
+/* settings */
+.dialog.settings{max-width:640px;padding:28px}
+.settings h1{font-size:26px;margin-bottom:6px}
+.settings .hint{color:var(--muted);font-size:13.5px;line-height:1.5;margin:4px 0 10px}
+.sset{margin-top:22px}
+.sset h3{font-size:16px;margin-bottom:8px}
+.folders{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.frow{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:8px;padding:8px 12px;font-size:14px}
+.frow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow button{color:var(--muted);font-size:16px}
+.frow button:hover{color:var(--accent2)}
+.fempty{color:var(--muted);font-size:14px;padding:6px 2px}
+.btn.small{padding:7px 14px;font-size:14px}
+.settings input[type=text]{width:100%;background:var(--panel2);border:1px solid #3a3a48;color:var(--text);border-radius:8px;padding:10px 12px;font:inherit;font-size:14px}
+.settings input[type=text]:focus{outline:none;border-color:#7a7a90}
+.sactions{display:flex;gap:12px;margin-top:28px;justify-content:flex-end}
+#rescan.spin{animation:spin 1s linear infinite;color:var(--accent2)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* hero */
+.hero{position:relative;min-height:72vh;display:flex;align-items:flex-end;padding:0 4vw 9vh;background-size:cover;background-position:center 20%;isolation:isolate}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:
+  linear-gradient(to right,rgba(11,11,16,.95) 0%,rgba(11,11,16,.55) 45%,rgba(11,11,16,0) 75%),
+  linear-gradient(to top,var(--bg) 2%,rgba(0,0,0,0) 40%)}
+.hero .info{max-width:560px}
+.hero h1{font-size:clamp(32px,5vw,60px);line-height:1.05;font-weight:800;text-shadow:0 2px 20px rgba(0,0,0,.6)}
+.hero .meta{margin:14px 0 10px;color:#cfcfda;font-size:15px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.hero p{color:#dcdce6;font-size:16px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.btns{display:flex;gap:12px;margin-top:20px;flex-wrap:wrap}
+.btn{padding:11px 26px;border-radius:8px;font-weight:700;font-size:16px;display:inline-flex;align-items:center;gap:8px;transition:transform .12s,background .15s}
+.btn:hover{transform:scale(1.04)}
+.btn.primary{background:#fff;color:#111}
+.btn.primary:hover{background:#e6e6e6}
+.btn.ghost{background:rgba(110,110,130,.55);color:#fff;backdrop-filter:blur(6px)}
+.btn.ghost:hover{background:rgba(110,110,130,.8)}
+
+/* rows */
+main{padding-bottom:60px}
+.row{margin:26px 0 0;padding:0 4vw}
+.row h2{font-size:20px;font-weight:700;margin-bottom:12px}
+.trackwrap{position:relative;margin:0 -4vw}
+.track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 4vw 18px;scrollbar-width:none}
+.track::-webkit-scrollbar{display:none}
+.arrow{position:absolute;top:8px;bottom:18px;width:4vw;min-width:36px;z-index:5;font-size:34px;background:rgba(11,11,16,.65);opacity:0;transition:opacity .2s}
+.arrow.l{left:0}.arrow.r{right:0}
+.trackwrap:hover .arrow{opacity:1}
+.arrow:hover{background:rgba(11,11,16,.9)}
+
+/* cards */
+.card{flex:0 0 auto;width:170px;scroll-snap-align:start;cursor:pointer;transition:transform .18s;outline:none}
+.card.wide{width:250px}
+.card.wide .poster{aspect-ratio:16/9}
+.card:hover,.card:focus-visible{transform:translateY(-5px) scale(1.04)}
+.card:focus-visible .poster{box-shadow:0 0 0 3px #fff}
+.poster{position:relative;aspect-ratio:2/3;border-radius:var(--radius);overflow:hidden;background:var(--panel);box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.poster .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;
+  background:linear-gradient(155deg,hsl(var(--h) 55% 32%),hsl(calc(var(--h) + 40) 60% 14%));font-weight:800;font-size:18px;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+.poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cap{padding:8px 2px 0}
+.cap .t{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap .s{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(0,0,0,.65)}
+.bar i{display:block;height:100%;background:var(--accent)}
+.playbadge{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);opacity:0;transition:opacity .15s;font-size:42px}
+.card:hover .playbadge{opacity:1}
+
+/* grid views */
+.viewhead{display:flex;align-items:center;justify-content:space-between;padding:96px 4vw 0;gap:16px;flex-wrap:wrap}
+.viewhead h1{font-size:28px}
+.viewhead select{background:var(--panel);color:var(--text);border:1px solid #3a3a48;border-radius:8px;padding:8px 10px;font:inherit;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:22px 16px;padding:22px 4vw}
+.grid .card{width:auto}
+.grid.wide{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.empty{padding:140px 4vw;max-width:760px;margin:0 auto;line-height:1.6;color:#cfcfda}
+.empty h1{color:var(--text);margin-bottom:12px}
+.empty code{background:var(--panel2);padding:2px 7px;border-radius:5px;font-size:.92em}
+.banner{margin:84px 4vw -60px;position:relative;z-index:3;background:var(--panel2);border:1px solid #34344a;border-radius:10px;padding:12px 16px;font-size:14px;color:#cfcfda;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.banner button{color:var(--muted);font-size:20px}
+.banner code{background:#000;padding:1px 6px;border-radius:4px}
+
+/* modal */
+#modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.75);overflow-y:auto;padding:4vh 16px;backdrop-filter:blur(4px)}
+.dialog{max-width:920px;margin:0 auto;background:var(--panel);border-radius:14px;overflow:hidden;position:relative;box-shadow:0 20px 80px rgba(0,0,0,.7)}
+.dhead{position:relative;aspect-ratio:16/8;background-size:cover;background-position:center 25%;display:flex;align-items:flex-end;padding:28px}
+.dhead::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--panel) 2%,rgba(21,21,29,.2) 60%,rgba(21,21,29,.1))}
+.dhead>*{position:relative}
+.dhead h1{font-size:clamp(26px,4vw,44px);font-weight:800;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+.close{position:absolute;top:12px;right:12px;z-index:3;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.65);font-size:20px}
+.close:hover{background:#000}
+.dbody{padding:6px 28px 30px}
+.dmeta{display:flex;gap:12px;flex-wrap:wrap;color:#cfcfda;font-size:14px;margin:10px 0}
+.tag{background:var(--panel2);border-radius:20px;padding:3px 11px;font-size:12.5px;color:#cfcfda}
+.rate{color:#f5c518;font-weight:700}
+.dbody p.ov{line-height:1.6;color:#dcdce6;margin:12px 0 18px}
+.tagline{font-style:italic;color:var(--muted);margin-top:6px}
+.seasonbar{display:flex;align-items:center;justify-content:space-between;margin:26px 0 8px}
+.seasonbar h3{font-size:19px}
+.seasonbar select{background:var(--panel2);color:var(--text);border:1px solid #3a3a48;border-radius:8px;padding:7px 10px;font:inherit}
+.eps{display:flex;flex-direction:column}
+.ep{display:flex;gap:16px;align-items:center;padding:12px;border-radius:10px;cursor:pointer;border-bottom:1px solid #26263a}
+.ep:hover,.ep:focus-visible{background:var(--panel2);outline:none}
+.ep .n{font-size:22px;color:var(--muted);width:30px;text-align:center;flex:0 0 auto}
+.ep .th{position:relative;flex:0 0 150px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:linear-gradient(135deg,#2a2a3c,#171722)}
+.ep .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ep .tx{flex:1;min-width:0}
+.ep .tx b{display:block;font-size:15px}
+.ep .tx span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:13px;margin-top:4px;line-height:1.4}
+.ep .rt{color:var(--muted);font-size:13px;flex:0 0 auto}
+@media(max-width:600px){.ep .th{flex-basis:96px}.ep .rt{display:none}#nav nav{display:none}}
+
+/* player */
+#player{position:fixed;inset:0;z-index:100;background:#000;display:flex;align-items:center;justify-content:center}
+#video{width:100%;height:100%;background:#000;outline:none}
+#ptop{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:16px;padding:18px 24px;background:linear-gradient(to bottom,rgba(0,0,0,.8),transparent);transition:opacity .3s;pointer-events:none}
+#ptop>*{pointer-events:auto}
+#player.idle #ptop{opacity:0}
+#player.idle{cursor:none}
+#pback{font-size:30px;width:44px;height:44px;border-radius:50%}
+#pback:hover{background:rgba(255,255,255,.15)}
+#ptitle{font-weight:700;font-size:18px}
+#psub{color:#c0c0cc;font-size:14px}
+#pnext{background:rgba(255,255,255,.18);padding:8px 16px;border-radius:8px;font-weight:600;font-size:14px}
+#pnext:hover{background:rgba(255,255,255,.3)}
+#perr{position:absolute;max-width:480px;text-align:center;line-height:1.5;color:#e8e8f0;background:rgba(20,20,28,.92);padding:22px 26px;border-radius:12px}
+
+#statusbar{position:fixed;bottom:16px;left:50%;transform:translate(-50%,30px);opacity:0;transition:all .3s;background:var(--panel2);border:1px solid #3a3a52;padding:9px 18px;border-radius:30px;font-size:13.5px;z-index:120;pointer-events:none}
+#statusbar.show{transform:translate(-50%,0);opacity:1}
+
+.switchrow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
+.switchrow input{width:22px;height:22px;accent-color:var(--accent)}
+
+/* videos tab: folders */
+.crumbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:14px;margin-bottom:6px}
+.crumbs button{color:var(--muted);text-decoration:underline;font-size:14px;padding:2px 0}
+.crumbs button:hover{color:var(--text)}
+.vcount{color:var(--muted);font-size:14px;margin-top:4px}
+.vhead{padding:22px 4vw 0;font-size:18px;font-weight:700}
+.card.folder .poster{box-shadow:5px 5px 0 -1px #2b2b3d,10px 10px 0 -2px #1d1d2b,0 6px 18px rgba(0,0,0,.45)}
+.foldertag{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.72);padding:3px 10px;border-radius:14px;font-size:12.5px;font-weight:700;backdrop-filter:blur(4px)}
+
+/* touch devices */
+*{-webkit-tap-highlight-color:transparent}
+button,.card,.ep{touch-action:manipulation}
+@media (hover:none){.card:hover{transform:none}.card:hover .playbadge{opacity:0}}
+
+/* phone layout */
+@media (max-width:700px){
+  #nav{padding:calc(8px + env(safe-area-inset-top)) 14px 10px;gap:8px;background:linear-gradient(to bottom,rgba(11,11,16,.96),rgba(11,11,16,.55))}
+  .brand{font-size:19px}
+  .spacer{display:none}
+  #search{flex:1;width:auto;max-width:none;min-width:0;font-size:16px}
+  #search:focus{width:auto}
+  #nav nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;gap:0;justify-content:space-around;
+    background:rgba(16,16,24,.96);border-top:1px solid var(--panel2);padding:6px 8px calc(6px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}
+  #nav nav button{flex:1;padding:10px 4px;font-size:13px;text-align:center;border-radius:8px}
+  #nav nav button.active{color:#fff;background:var(--panel2)}
+  main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .hero{min-height:64vh;padding:0 16px 34px}
+  .hero p{-webkit-line-clamp:2;font-size:15px}
+  .btn{padding:10px 20px;font-size:15px}
+  .row{padding:0 16px;margin-top:20px}
+  .row h2{font-size:18px}
+  .trackwrap{margin:0 -16px}
+  .track{padding:8px 16px 14px;gap:10px}
+  .arrow{display:none}
+  .card{width:116px}
+  .card.wide{width:200px}
+  .grid .card.wide{width:auto;min-width:0}
+  .grid.wide{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .viewhead{padding:calc(76px + env(safe-area-inset-top)) 16px 0}
+  .viewhead h1{font-size:22px}
+  .vhead{padding:18px 16px 0}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 10px;padding:16px}
+  .banner{margin:calc(68px + env(safe-area-inset-top)) 16px -52px}
+  .empty{padding:calc(100px + env(safe-area-inset-top)) 20px 40px}
+  #modal{padding:0}
+  .dialog{border-radius:0;min-height:100%;box-shadow:none}
+  .dialog.settings{padding:calc(20px + env(safe-area-inset-top)) 18px calc(30px + env(safe-area-inset-bottom))}
+  .dhead{aspect-ratio:16/10;padding:20px}
+  .close{top:calc(10px + env(safe-area-inset-top))}
+  .dbody{padding:6px 16px calc(40px + env(safe-area-inset-bottom))}
+  .ep{gap:12px;padding:10px 4px}
+  .ep .n{display:none}
+  .ep .th{flex-basis:112px}
+  #ptop{padding:calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 14px calc(16px + env(safe-area-inset-left))}
+  #ptitle{font-size:16px}
+  #statusbar{bottom:calc(86px + env(safe-area-inset-bottom))}
+}
+
+.fixbox{margin-top:22px;border-top:1px solid var(--panel2);padding-top:14px}
+.fixbox .row2{display:flex;gap:8px;margin:10px 0}
+.fixbox input{background:var(--panel2);border:1px solid #3a3a48;color:var(--text);border-radius:8px;padding:10px 12px;font:inherit;font-size:14px;min-width:0}
+.fixbox input.q{flex:1}.fixbox input.y{width:84px}
+.cands{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.cand{display:flex;gap:12px;padding:8px;border-radius:10px;background:var(--panel2);cursor:pointer;text-align:left;width:100%;color:inherit}
+.cand:hover,.cand:focus-visible{background:var(--panel2);outline:none}
+.cand img,.cand .np{width:54px;height:81px;border-radius:6px;object-fit:cover;flex:none;background:var(--panel2)}
+.cand b{display:block;margin-bottom:2px}.cand span{color:var(--muted,#a0a0b4);font-size:13px;line-height:1.4}
+.fixmsg{color:var(--muted,#a0a0b4);font-size:14px;margin:8px 0}
+
+.pv{position:absolute;inset:0;opacity:0;transition:opacity .15s;pointer-events:none;background:#000}
+.pv.ready{opacity:1}
+.pv img{width:100%;height:100%;object-fit:cover;display:block}
+.pvbar{position:absolute;left:8px;right:8px;bottom:7px;display:flex;gap:3px}
+.pvbar i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35)}
+.pvbar i.on{background:#fff}
+
+.rowhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.rowhead h2{margin:0}
+.orient{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.72);padding:2px 9px;border-radius:12px;font-size:12px;font-weight:700;backdrop-filter:blur(4px);z-index:2}
+.orient{display:flex;align-items:center;gap:6px}
+.orient i{display:inline-block;border:2px solid #fff;border-radius:2px;width:12px;height:8px}
+.orient.v i{width:8px;height:12px}
+.orient.v{background:rgba(229,9,20,.85)}
+.poster.vert{aspect-ratio:9/16}
+.grid.vgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.grid.vgrid .card{width:auto}
+.poster.vert .pv img{object-fit:cover}
+
+#viewer{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.96);display:flex;align-items:center;justify-content:center}
+#viewer.hidden{display:none}
+#vimg{max-width:100vw;max-height:calc(100vh - 56px);object-fit:contain;transition:opacity .12s;user-select:none}
+#vimg.loading{opacity:.82}
+#vclose,#vprev,#vnext{position:absolute;background:rgba(40,40,52,.7);color:#fff;border-radius:50%;width:46px;height:46px;font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+#vclose{top:14px;right:14px;font-size:20px}
+#vprev{left:14px;top:50%;transform:translateY(-50%)}
+#vnext{right:14px;top:50%;transform:translateY(-50%)}
+#vprev:hover,#vnext:hover,#vclose:hover{background:rgba(90,90,110,.9)}
+#vprev:disabled,#vnext:disabled{opacity:.25;pointer-events:none}
+#vbar{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:18px;padding:0 20px;color:#cfcfda;font-size:14px;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+#vname{font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#vcount{white-space:nowrap}
+.vhint{margin-left:auto;color:#8d8da0;font-size:12.5px;white-space:nowrap}
+.card.photo .poster{aspect-ratio:1/1}
+.grid.photos{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.card.folder.kind-photo .poster{box-shadow:5px 5px 0 -1px #2b3d2f,10px 10px 0 -2px #1d2b22,0 6px 18px rgba(0,0,0,.45)}
+.card.folder.kind-video .poster{box-shadow:5px 5px 0 -1px #3d2b2b,10px 10px 0 -2px #2b1d1d,0 6px 18px rgba(0,0,0,.45)}
+#vdel{position:absolute;top:14px;left:14px;background:rgba(40,40,52,.7);color:#fff;border-radius:23px;height:46px;padding:0 18px;font-size:15px;font-weight:700;backdrop-filter:blur(4px)}
+#vdel:hover{background:rgba(190,30,40,.9)}
+#vconfirm{position:absolute;left:50%;top:22px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:12px 16px;z-index:3;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+#vconfirm.hidden{display:none}
+#vconfirm button{padding:8px 14px;border-radius:8px;font-weight:700;background:rgba(255,255,255,.16);color:#fff}
+#vconfirm #vyes{background:#d4202c}
+#psound{background:rgba(255,255,255,.18);padding:8px 16px;border-radius:8px;font-weight:600;font-size:14px}
+#psound:hover{background:rgba(255,255,255,.3)}
+#player.mini #psound{display:none}
+#pmini{margin-left:auto;background:rgba(255,255,255,.18);padding:8px 16px;border-radius:8px;font-weight:600;font-size:14px}
+#pmini:hover{background:rgba(255,255,255,.3)}
+#pexpand,#pclose{background:rgba(255,255,255,.18);width:34px;height:34px;border-radius:8px;font-size:17px}
+#pexpand:hover,#pclose:hover{background:rgba(255,255,255,.32)}
+#player:not(.mini) #pexpand,#player:not(.mini) #pclose{display:none}
+#player.mini{inset:auto 18px 18px auto;width:min(440px,42vw);height:auto;aspect-ratio:16/9;z-index:110;border-radius:12px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.75);border:1px solid rgba(255,255,255,.16)}
+#player.mini.tall{width:min(230px,30vw);aspect-ratio:9/16}
+#player.mini #ptop{padding:6px 8px;gap:6px}
+#player.mini #ptitle{font-size:12px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#player.mini #psub,#player.mini #pnext,#player.mini #pback,#player.mini #pmini{display:none}
+#player.mini #pexpand{margin-left:auto}
+body.mini-on .vhint{display:none}
+#amenu{position:absolute;top:70px;right:24px;z-index:5;min-width:300px;max-width:min(520px,90vw);background:var(--panel);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:8px;box-shadow:0 12px 40px rgba(0,0,0,.7)}
+#amenu.hidden{display:none}
+#amenu .ahead{font-weight:700;padding:6px 10px;color:#fff}
+#amenu .aitem{display:block;width:100%;text-align:left;padding:10px;border-radius:8px;color:#e8e8f0;font-size:14px}
+#amenu .aitem:hover{background:var(--panel2)}
+#amenu .aitem.on{background:#3a2024;color:#fff}
+#amenu .afoot{padding:8px 10px 4px;color:#8d8da0;font-size:12.5px}
+#player.mini #amenu{display:none}
+.remote .ar{display:flex;gap:8px;margin:10px 0 6px;flex-wrap:wrap}
+.remote .ar input{flex:1;min-width:160px;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:var(--bg);color:#fff;font-size:14px}
+.remote .frow span{overflow-wrap:anywhere}
+.people .ar{display:flex;gap:8px;margin:10px 0 6px;flex-wrap:wrap}
+.people .ar input{flex:1;min-width:160px;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:var(--bg);color:#fff;font-size:14px}
+.person{border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--panel)}
+.person.off{opacity:.65}
+.person .phead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.person .seen{margin-left:auto}
+.badge{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--panel2);color:#cfcfe0}
+.badge.adm{background:#3b2f6b;color:#e3dcff}.badge.act{background:#1d3b2a;color:#9ff0bd}.badge.dis{background:#4a2222;color:#ffb0b0}
+.pchips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.pchip{display:inline-flex;gap:5px;align-items:center;font-size:12.5px;padding:4px 10px;border-radius:99px;border:1px solid rgba(255,255,255,.16);color:#9a9ab0;cursor:pointer}
+.pchip.on{background:var(--panel2);color:#fff;border-color:var(--accent)}
+.pchip input{margin:0}
+.pbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.btn.danger{color:#ff9a9a}
+</style>
+<link rel="stylesheet" href="/theme.css">
+</head>
+<body>
+<header id="nav">
+  <div class="brand" id="brand">HomeFlix</div>
+  <nav>
+    <button data-view="home" class="active">Home</button>
+    <button data-view="movies">Movies</button>
+    <button data-view="tv">TV Shows</button>
+    <button data-view="videos" class="hidden">Videos</button>
+    <button data-view="music" class="hidden">Music</button>
+    <button data-view="files" class="hidden">Files</button>
+  </nav>
+  <div class="spacer"></div>
+  <input id="search" type="search" placeholder="Search titles or genres…" autocomplete="off">
+  <button id="rescan" title="Rescan library">⟳</button>
+  <button id="gear" title="Settings">⚙</button>
+  <button id="logout" class="hidden" title="Log out of this server">Log out</button>
+</header>
+
+<main id="main"></main>
+
+<div id="modal" class="hidden"></div>
+
+<div id="viewer" class="hidden">
+  <img id="vimg" alt="">
+  <button id="vclose" title="Close (Esc)">✕</button>
+  <button id="vprev" title="Previous (←)">‹</button>
+  <button id="vnext" title="Next (→)">›</button>
+  <button id="vdel" title="Delete photo (Delete key)">🗑 Delete</button>
+  <div id="vconfirm" class="hidden"><span>Move this photo to the Recycle Bin?</span><button id="vyes">Delete (Enter)</button><button id="vno">Cancel (Esc)</button></div>
+  <div id="vbar"><span id="vname"></span><span id="vcount"></span><span class="vhint">← → next photo · Delete to remove · F fullscreen · Esc close</span></div>
+</div>
+
+<div id="player" class="hidden">
+  <video id="video" controls playsinline></video>
+  <div id="ptop">
+    <button id="pback" title="Back (Esc)">←</button>
+    <div><div id="ptitle"></div><div id="psub"></div></div>
+    <button id="psound" title="No sound? Here is how to fix the file">🔇 No sound?</button>
+    <button id="pnext" class="hidden">Next episode ▶</button>
+    <button id="pexpand" title="Make the video full screen">⤢</button>
+    <button id="pclose" title="Close the video">✕</button>
+  </div>
+  <div id="amenu" class="hidden"></div>
+  <div id="perr" class="hidden"></div>
+</div>
+
+<div id="statusbar"></div>
+
+<script src="/hls.min.js"></script>
+<script src="/music.js"></script>
+<script src="/wishlist.js"></script>
+<script src="/watch.js"></script>
+<script src="/files.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return e;
+};
+
+let lib = null, view = 'home', heroId = null, vpath = []; // vpath = which folder you are in inside the Videos tab
+let movieById = {}, showById = {}, epById = {}, videoById = {};
+
+/* ---------- watch progress (kept on the computer, so phone and PC share it) ---------- */
+const PKEY = 'homeflix_progress_v1';
+const POST = { 'Content-Type': 'application/json', 'X-HomeFlix': '1' };
+let PROG = {}, pending = {}, pushTimer = null;
+const readProg = () => PROG;
+const getProg = (id) => PROG[id];
+const setProg = (id, t, d) => {
+  const rec = { t, d, u: Date.now() };
+  PROG[id] = rec; pending[id] = rec;
+  try { localStorage.setItem(PKEY, JSON.stringify(PROG)); } catch {}
+  clearTimeout(pushTimer); pushTimer = setTimeout(flushProg, 2500);
+};
+async function flushProg() {
+  clearTimeout(pushTimer);
+  const body = pending; pending = {};
+  if (!Object.keys(body).length) return;
+  try { await fetch('/api/progress', { method: 'POST', headers: POST, body: JSON.stringify(body), keepalive: true }); }
+  catch { pending = { ...body, ...pending }; }
+}
+async function loadProg() {
+  let local = {}, remote = {};
+  try { local = JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch {}
+  try { const r = await fetch('/api/progress'); remote = r.ok ? await r.json() : null; } catch { remote = null; }
+  if (remote === null) { PROG = local; return; }
+  PROG = { ...remote };
+  for (const [id, r] of Object.entries(local)) if (!PROG[id] || r.u > PROG[id].u) { PROG[id] = r; pending[id] = r; } // older local history moves to the computer
+  if (Object.keys(pending).length) flushProg();
+}
+const fracOf = (p) => (p && p.d ? p.t / p.d : 0);
+
+/* ---------- helpers ---------- */
+const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const fmtRuntime = (m) => !m ? '' : m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+let imgBust = ''; // changes after you fix a match, so the new cover replaces the old one right away
+const imgUrl = (id, kind) => `/img/${id}/${kind}${imgBust ? '?v=' + imgBust : ''}`;
+const toast = (msg) => { const b = $('#statusbar'); b.textContent = msg; b.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => b.classList.remove('show'), 3500); };
+const metaLine = (it) => {
+  const parts = [];
+  if (it.year) parts.push(el('span', {}, it.year));
+  if (it.type === 'tv') { const n = it.seasons.length; parts.push(el('span', {}, `${n} season${n === 1 ? '' : 's'}`)); }
+  else if (it.runtime) parts.push(el('span', {}, fmtRuntime(it.runtime)));
+  if (it.rating) parts.push(el('span', { class: 'rate' }, `★ ${it.rating}`));
+  return parts;
+};
+
+/* ---------- data ---------- */
+async function load() {
+  const y = window.scrollY;
+  const r = await fetch('/api/library');
+  lib = await r.json();
+  $('#gear').classList.toggle('hidden', !lib.local && !lib.admin); // folders and phone settings only on the computer itself; administrators elsewhere get just the People panel
+  const pm = lib.perms || {};
+  const navShow = (v, on) => { $(`#nav nav [data-view=${v}]`).classList.toggle('hidden', !on); if (view === v && !on) view = 'home'; };
+  navShow('movies', pm.movies !== false || lib.movies.length > 0);
+  navShow('tv', pm.tv !== false || lib.shows.length > 0);
+  $('#logout').classList.toggle('hidden', !!lib.local || !lib.remote);
+  $('#vdel').classList.toggle('hidden', !lib.admin);
+  const hasVideos = (pm.videos !== false || pm.photos !== false) && (lib.videos.length > 0 || (lib.photos || []).length > 0 || lib.folders.videos.length > 0);
+  $('#nav nav [data-view=videos]').classList.toggle('hidden', !hasVideos);
+  if (view === 'videos' && !hasVideos) view = 'home';
+  const hasMusic = pm.music !== false && (!!lib.hasMusic || (lib.folders.music || []).length > 0);
+  $('#nav nav [data-view=music]').classList.toggle('hidden', !hasMusic);
+  if (view === 'music' && !hasMusic) view = 'home';
+  navShow('files', !!lib.admin);
+  movieById = {}; showById = {}; epById = {}; videoById = {};
+  for (const v of lib.videos) videoById[v.id] = v;
+  for (const m of lib.movies) movieById[m.id] = m;
+  for (const s of lib.shows) {
+    showById[s.id] = s;
+    s.flat = s.seasons.flatMap((se) => se.episodes);
+    for (const e of s.flat) epById[e.id] = { show: s, ep: e };
+  }
+  document.title = lib.appName;
+  clearTimeout(load.orientTimer); // still working out which videos are vertical? check back shortly
+  if (lib.orientPending > 0) load.orientTimer = setTimeout(() => { if ($('#player').classList.contains('hidden')) load(); }, 4000);
+  $('.brand').textContent = lib.appName;
+  if (!heroId || !(movieById[heroId] || showById[heroId])) heroId = null;
+  render();
+  window.scrollTo(0, y);
+}
+
+/* ---------- playback entries ---------- */
+const movieEntry = (m) => ({ id: m.id, title: m.title, sub: m.year || '', subs: m.subs, runtime: m.runtime, ext: m.ext, next: null });
+const fmtDate = (ms) => new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+const videoCaption = (v) => [fmtDate(v.added), v.dir.join(' / ')].filter(Boolean).join(' · ');
+const videoEntry = (v) => ({ id: v.id, title: v.title, sub: videoCaption(v), subs: v.subs, runtime: null, ext: v.ext, next: null });
+function epEntry(show, ep) {
+  const nx = show.flat[show.flat.indexOf(ep) + 1];
+  return {
+    id: ep.id, title: show.title, subs: ep.subs, runtime: ep.runtime, ext: ep.ext,
+    sub: `S${ep.season} · E${ep.episode}${ep.title ? ' · ' + ep.title : ''}`,
+    next: nx ? () => epEntry(show, nx) : null,
+  };
+}
+function nextUp(show) {
+  let best = null;
+  for (const ep of show.flat) { const p = getProg(ep.id); if (p && (!best || p.u > best.p.u)) best = { ep, p }; }
+  if (!best) return { ep: show.flat[0], started: false };
+  if (fracOf(best.p) < 0.95) return { ep: best.ep, started: true };
+  const nx = show.flat[show.flat.indexOf(best.ep) + 1];
+  return nx ? { ep: nx, started: true } : { ep: show.flat[0], started: false };
+}
+function playItem(it) {
+  if (it.type === 'movie') startPlayback(movieEntry(it));
+  else { const { ep } = nextUp(it); if (ep) startPlayback(epEntry(it, ep)); }
+}
+const playLabel = (it) => {
+  if (it.type === 'movie') { const f = fracOf(getProg(it.id)); return f > 0.02 && f < 0.95 ? 'Resume' : 'Play'; }
+  const n = nextUp(it); return n.started ? 'Resume' : 'Play';
+};
+
+/* ---------- UI pieces ---------- */
+function poster(it) {
+  const box = el('div', { class: 'poster' }, el('div', { class: 'ph' }, el('span', {}, it.title)));
+  box.style.setProperty('--h', hue(it.title));
+  if (it.poster) {
+    const img = el('img', { src: imgUrl(it.id, 'poster'), loading: 'lazy', alt: '' });
+    img.onerror = () => img.remove();
+    box.append(img);
+  }
+  return box;
+}
+
+function card(it, opts = {}) {
+  const isVideo = it.type === 'video'; // home videos play straight away: no details page
+  const go = opts.onclick || (isVideo ? () => startPlayback(videoEntry(it)) : () => openDetail(it));
+  const sub = opts.caption != null ? opts.caption : isVideo ? videoCaption(it) : [it.year, it.type === 'tv' ? 'Series' : ''].filter(Boolean).join(' · ');
+  const p = poster(it);
+  const vert = isVideo && it.orient === 'v';
+  if (vert) p.classList.add('vert');
+  if (isVideo && it.orient) p.append(el('div', { class: 'orient ' + it.orient }, el('i', {}), vert ? 'Vertical' : 'Horizontal'));
+  let frac = opts.frac;
+  if (frac == null && isVideo) { const f = fracOf(getProg(it.id)); if (f > 0.02 && f < 0.95) frac = f; }
+  if (frac != null) p.append(el('div', { class: 'bar' }, el('i', { style: `width:${Math.max(3, Math.min(100, frac * 100))}%` })));
+  if (opts.onclick || isVideo) p.append(el('div', { class: 'playbadge' }, '▶'));
+  const c = el('div', { class: isVideo && !vert ? 'card wide' : 'card', tabindex: 0, onclick: go, onkeydown: (e) => { if (e.key === 'Enter') go(); } },
+    p, el('div', { class: 'cap' }, el('div', { class: 't' }, it.title), el('div', { class: 's' }, sub)));
+  if (isVideo) hoverPreview(c, p, it);
+  return c;
+}
+
+/* Hovering a home video flips through snapshots taken across the whole video. */
+const PREVIEW_FRAMES = 8;
+function hoverPreview(card, box, it) {
+  let timer = null, tick = null, pv = null, gen = 0;
+  const stop = () => {
+    gen++; clearTimeout(timer); clearInterval(tick); timer = tick = null;
+    if (pv) { pv.remove(); pv = null; }
+  };
+  const start = () => {
+    const my = ++gen;
+    const frames = []; // frames that have finished loading, by position in the video
+    pv = el('div', { class: 'pv' }, el('img', { alt: '' }), el('div', { class: 'pvbar' }, Array.from({ length: PREVIEW_FRAMES }, () => el('i', {}))));
+    const img = pv.querySelector('img'), dots = [...pv.querySelectorAll('.pvbar i')];
+    let shown = -1;
+    const show = (n) => { shown = n; img.src = frames[n].src; dots.forEach((d, i) => d.classList.toggle('on', i <= n)); pv.classList.add('ready'); };
+    box.append(pv);
+    // load the snapshots one after another (the first appears quickly), then flip through whatever has loaded
+    (async () => {
+      for (let n = 0; n < PREVIEW_FRAMES && gen === my; n++) {
+        await new Promise((res) => {
+          const im = new Image();
+          im.onload = () => { frames[n] = im; res(); };
+          im.onerror = () => res();
+          im.src = imgUrl(it.id, 'frame' + n);
+        });
+        if (gen === my && frames[n] && shown < 0) show(n);
+      }
+    })();
+    tick = setInterval(() => {
+      const have = frames.map((f, i) => (f ? i : -1)).filter((i) => i >= 0);
+      if (have.length < 2) return;
+      show(have.find((i) => i > shown) ?? have[0]);
+    }, 650);
+  };
+  card.addEventListener('mouseenter', () => { stop(); timer = setTimeout(start, 350); });
+  card.addEventListener('mouseleave', stop);
+  card.addEventListener('click', stop);
+  // touch screens have no hover: touch and hold previews, letting go or scrolling stops it
+  let held = false;
+  card.addEventListener('touchstart', () => { stop(); held = false; timer = setTimeout(() => { held = true; start(); }, 350); }, { passive: true });
+  const end = () => { stop(); if (held) setTimeout(() => { held = false; }, 400); };
+  card.addEventListener('touchend', end);
+  card.addEventListener('touchcancel', end);
+  card.addEventListener('touchmove', () => { if (!held) stop(); }, { passive: true });
+  card.addEventListener('contextmenu', (e) => { if (held) e.preventDefault(); });
+  card.addEventListener('click', (e) => { if (held) { e.stopPropagation(); e.preventDefault(); } }, true); // a long press is a preview, not a tap
+}
+
+function row(title, cards, action) {
+  const track = el('div', { class: 'track' }, cards);
+  const scroll = (d) => track.scrollBy({ left: d * track.clientWidth * 0.85, behavior: 'smooth' });
+  return el('section', { class: 'row' }, action ? el('div', { class: 'rowhead' }, el('h2', {}, title), action) : el('h2', {}, title),
+    el('div', { class: 'trackwrap' },
+      el('button', { class: 'arrow l', onclick: () => scroll(-1) }, '‹'), track,
+      el('button', { class: 'arrow r', onclick: () => scroll(1) }, '›')));
+}
+
+function hero(it) {
+  const h = el('div', { class: 'hero' });
+  if (it.backdrop) h.style.backgroundImage = `url(${imgUrl(it.id, 'backdrop')})`;
+  else h.style.background = `linear-gradient(135deg,hsl(${hue(it.title)} 50% 24%),#0b0b10)`;
+  h.append(el('div', { class: 'info' },
+    el('h1', {}, it.title),
+    el('div', { class: 'meta' }, metaLine(it), it.genres.slice(0, 3).map((g) => el('span', { class: 'tag' }, g))),
+    it.overview ? el('p', {}, it.overview) : null,
+    el('div', { class: 'btns' },
+      el('button', { class: 'btn primary', onclick: () => playItem(it) }, '▶ ' + playLabel(it)),
+      el('button', { class: 'btn ghost', onclick: () => openDetail(it) }, 'ⓘ More info'))));
+  return h;
+}
+
+/* ---------- views ---------- */
+function continueList() {
+  const entries = Object.entries(readProg()).sort((a, b) => b[1].u - a[1].u);
+  const seen = new Set(), out = [];
+  for (const [id, p] of entries) {
+    const f = fracOf(p);
+    if (movieById[id]) {
+      if (f > 0.02 && f < 0.95) out.push({ it: movieById[id], frac: f, cap: 'Resume', go: () => playItem(movieById[id]) });
+    } else if (epById[id]) {
+      const { show, ep } = epById[id];
+      if (seen.has(show.id)) continue;
+      seen.add(show.id);
+      if (f < 0.95) { if (f > 0.02) out.push({ it: show, frac: f, cap: `S${ep.season}:E${ep.episode}`, go: () => startPlayback(epEntry(show, ep)) }); }
+      else { const nx = show.flat[show.flat.indexOf(ep) + 1]; if (nx) out.push({ it: show, frac: 0, cap: `Up next · S${nx.season}:E${nx.episode}`, go: () => startPlayback(epEntry(show, nx)) }); }
+    }
+  }
+  return out.slice(0, 20);
+}
+
+function home(main) {
+  const all = [...lib.movies, ...lib.shows];
+  if (!heroId) {
+    const pool = all.filter((i) => i.backdrop);
+    heroId = (pool.length ? pick(pool) : pick(all)).id;
+  }
+  const hi = movieById[heroId] || showById[heroId];
+  if (!lib.hasTmdb && lib.local && !localStorage.getItem('hf_hide_tmdb')) {
+    main.append(el('div', { class: 'banner' },
+      el('span', {}, 'Want real covers, descriptions and ratings? Add a free TMDB API key in ',
+        el('a', { href: '#', style: 'color:#fff;text-decoration:underline', onclick: (e) => { e.preventDefault(); openSettings(); } }, 'Settings ⚙'), '.'),
+      el('button', { title: 'Dismiss', onclick: (e) => { localStorage.setItem('hf_hide_tmdb', '1'); e.target.closest('.banner').remove(); } }, '✕')));
+  }
+  main.append(hero(hi));
+
+  const cont = continueList();
+  if (cont.length) main.append(row('Continue Watching', cont.map((c) => card(c.it, { frac: c.frac, caption: c.cap, onclick: c.go }))));
+
+  const recent = [...all].sort((a, b) => b.added - a.added).slice(0, 20);
+  main.append(row('Recently Added', recent.map((i) => card(i))));
+  if (lib.movies.length) main.append(row('Movies', [...lib.movies].sort((a, b) => a.title.localeCompare(b.title)).map((i) => card(i))));
+  if (lib.shows.length) main.append(row('TV Shows', [...lib.shows].sort((a, b) => a.title.localeCompare(b.title)).map((i) => card(i))));
+
+  const gc = {};
+  for (const i of all) for (const g of i.genres) (gc[g] ||= []).push(i);
+  Object.entries(gc).filter(([, v]) => v.length >= 3).sort((a, b) => b[1].length - a[1].length).slice(0, 8)
+    .forEach(([g, v]) => main.append(row(g, v.map((i) => card(i)))));
+}
+
+/* ---------- Videos tab: browse folders like File Explorer ---------- */
+const VSORT_KEY = 'homeflix_video_sort_v1'; // the sort you pick is remembered separately for every folder
+const readVSort = () => { try { return JSON.parse(localStorage.getItem(VSORT_KEY) || '{}'); } catch { return {}; } };
+const nodeSort = {
+  new: (a, b) => b.newest - a.newest, old: (a, b) => a.oldest - b.oldest,
+  az: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }),
+};
+const vidSort = {
+  new: (a, b) => b.added - a.added, old: (a, b) => a.added - b.added,
+  az: (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }),
+};
+
+function videoTree() {
+  const mk = (name, path) => ({ name, path, dirs: new Map(), videos: [], photos: [], count: 0, pcount: 0, newest: 0, oldest: Infinity, cover: null, pcover: null });
+  const root = mk('Videos', []);
+  for (const v of lib.videos) {
+    let n = root;
+    for (const seg of v.dir) {
+      if (!n.dirs.has(seg)) n.dirs.set(seg, mk(seg, [...n.path, seg]));
+      n = n.dirs.get(seg);
+    }
+    n.videos.push(v);
+  }
+  for (const ph of lib.photos || []) {
+    let n = root;
+    for (const seg of ph.dir) {
+      if (!n.dirs.has(seg)) n.dirs.set(seg, mk(seg, [...n.path, seg]));
+      n = n.dirs.get(seg);
+    }
+    n.photos.push(ph);
+  }
+  const roll = (n) => { // counts, newest/oldest date and a cover picture for every folder, including what is inside its subfolders
+    n.count = n.videos.length;
+    n.pcount = n.photos.length;
+    for (const ph of n.photos) { if (!n.pcover || ph.added > n.pcover.added) n.pcover = ph; }
+    for (const v of n.videos) { if (v.added > n.newest) { n.newest = v.added; n.cover = v; } n.oldest = Math.min(n.oldest, v.added); }
+    for (const d of n.dirs.values()) {
+      roll(d);
+      n.count += d.count;
+      n.pcount += d.pcount;
+      if (d.pcover && (!n.pcover || d.pcover.added > n.pcover.added)) n.pcover = d.pcover;
+      if (d.newest > n.newest) { n.newest = d.newest; n.cover = d.cover; }
+      n.oldest = Math.min(n.oldest, d.oldest);
+    }
+  };
+  roll(root);
+  return root;
+}
+
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const isVideoDir = (name) => /^(videos?|clips?|movies?|footage)$/i.test(name.trim());
+const isPhotoDir = (name) => /^(photos?|pictures?|images?|pics?)$/i.test(name.trim());
+
+function folderCard(node) {
+  const go = () => navigate('videos', node.path);
+  const kind = isPhotoDir(node.name) && node.pcount ? 'photo' : isVideoDir(node.name) && node.count ? 'video' : '';
+  const p = el('div', { class: 'poster' }, el('div', { class: 'ph' }, el('span', {}, node.name)));
+  p.style.setProperty('--h', hue(node.name));
+  const cover = kind === 'photo' ? node.pcover : (node.cover || node.pcover);
+  if (cover) {
+    const img = el('img', { src: imgUrl(cover.id, 'poster'), loading: 'lazy', alt: '' });
+    img.onerror = () => img.remove();
+    p.append(img);
+  }
+  const tag = [node.count ? `🎬 ${node.count}` : '', node.pcount ? `📷 ${node.pcount}` : ''].filter(Boolean).join('  ');
+  p.append(el('div', { class: 'foldertag' }, tag || '📁'));
+  const n = node.dirs.size;
+  const sub = [node.count ? plural(node.count, 'video') : '', node.pcount ? plural(node.pcount, 'photo') : '', n ? plural(n, 'folder') : ''].filter(Boolean).join(' · ');
+  return el('div', { class: 'card wide folder' + (kind ? ' kind-' + kind : ''), tabindex: 0, onclick: go, onkeydown: (e) => { if (e.key === 'Enter') go(); } },
+    p, el('div', { class: 'cap' }, el('div', { class: 't' }, (kind === 'photo' ? '📷 ' : kind === 'video' ? '🎬 ' : '') + node.name), el('div', { class: 's' }, sub)));
+}
+
+function photoCard(ph, list, i) {
+  const open = () => openViewer(list, i);
+  const p = poster(ph);
+  return el('div', { class: 'card photo', tabindex: 0, onclick: open, onkeydown: (e) => { if (e.key === 'Enter') open(); } },
+    p, el('div', { class: 'cap' }, el('div', { class: 't' }, ph.title), el('div', { class: 's' }, fmtDate(ph.added))));
+}
+
+/* ---------- photo viewer: arrow keys go to the previous / next photo ---------- */
+const VW = { list: [], i: 0 };
+function viewerOpen() { return !$('#viewer').classList.contains('hidden'); }
+function openViewer(list, i) {
+  VW.list = list; VW.i = i;
+  $('#viewer').classList.remove('hidden');
+  document.body.classList.add('noscroll');
+  showPhoto();
+}
+function closeViewer() {
+  cancelDelete();
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  $('#viewer').classList.add('hidden');
+  $('#vimg').removeAttribute('src');
+  if (VW.deleted) { VW.deleted = 0; if (view === 'videos') render(); } // refresh the folder behind with the new counts
+  if (!playerFull() && $('#modal').classList.contains('hidden')) document.body.classList.remove('noscroll');
+}
+function askDelete() { if (VW.list.length) $('#vconfirm').classList.remove('hidden'); }
+function cancelDelete() { $('#vconfirm').classList.add('hidden'); }
+async function doDelete() {
+  cancelDelete();
+  const ph = VW.list[VW.i];
+  if (!ph) return;
+  let j2 = {};
+  try {
+    const r = await fetch('/api/photo/delete', { method: 'POST', headers: POST, body: JSON.stringify({ id: ph.id }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Failed');
+    j2 = j;
+  } catch (e) { toast(e.message || 'Could not delete'); return; }
+  lib.photos = lib.photos.filter((x) => x.id !== ph.id);
+  VW.list.splice(VW.i, 1);
+  VW.deleted = (VW.deleted || 0) + 1;
+  toast(j2.how === 'folder' ? 'No Recycle Bin on this drive: moved to the “_HomeFlix Deleted” folder inside your video folder' : 'Moved to the Recycle Bin');
+  if (!VW.list.length) { closeViewer(); return; }
+  if (VW.i >= VW.list.length) VW.i = VW.list.length - 1; // deleted the last one: show the new last one
+  showPhoto();
+}
+function stepPhoto(d) {
+  const n = VW.i + d;
+  if (n < 0 || n >= VW.list.length) return;
+  VW.i = n; showPhoto();
+}
+function showPhoto() {
+  const ph = VW.list[VW.i], img = $('#vimg');
+  const want = ph.id;
+  img.classList.add('loading');
+  img.src = imgUrl(ph.id, 'poster'); // small copy first (usually already loaded), then the full photo
+  const full = new Image();
+  full.onload = () => { if (VW.list[VW.i].id === want) { img.src = full.src; img.classList.remove('loading'); } };
+  full.onerror = () => { if (VW.list[VW.i].id === want) img.classList.remove('loading'); };
+  full.src = `/stream/${ph.id}`;
+  $('#vcount').textContent = `${VW.i + 1} / ${VW.list.length}`;
+  $('#vdel').blur();
+  $('#vname').textContent = ph.title;
+  $('#vprev').disabled = VW.i === 0;
+  $('#vnext').disabled = VW.i === VW.list.length - 1;
+  for (const k of [1, 2, -1]) { const q = VW.list[VW.i + k]; if (q) new Image().src = `/stream/${q.id}`; } // get the neighbours ready
+}
+
+function videosView(main, q) {
+  if (!lib.videos.length && !(lib.photos || []).length) {
+    main.append(el('div', { class: 'empty' }, el('h1', {}, 'No videos yet'),
+      el('p', {}, lib.local
+        ? 'Add a home-video folder in Settings (⚙). HomeFlix lists everything in it here and keeps your folders.'
+        : 'No home videos were found on your computer yet.')));
+    return;
+  }
+  if (q) { // searching inside the Videos tab only looks at videos
+    const hits = lib.videos.filter((v) => `${v.title} ${v.dir.join(' ')}`.toLowerCase().includes(q));
+    if (!hits.length) main.append(el('div', { class: 'empty' }, el('h1', {}, 'No results'), el('p', {}, `No video matches “${q}”.`)));
+    else gridView(main, 'Search', hits, true);
+    return;
+  }
+
+  const tree = videoTree();
+  let node = tree;
+  for (const seg of vpath) { node = node.dirs.get(seg); if (!node) { vpath = []; node = tree; break; } }
+  const key = vpath.join('/');
+  const sorts = readVSort();
+  let mode = sorts[key] || 'new';
+  const sortBy = el('select', { onchange: () => { mode = sortBy.value; sorts[key] = mode; try { localStorage.setItem(VSORT_KEY, JSON.stringify(sorts)); } catch {} fill(); } },
+    [['new', 'Newest first'], ['old', 'Oldest first'], ['az', 'A – Z']].map(([v, t]) => el('option', { value: v }, t)));
+  sortBy.value = mode;
+
+  const ancestors = vpath.length
+    ? el('div', { class: 'crumbs' }, el('button', { onclick: () => navigate('videos') }, 'Videos'),
+        vpath.slice(0, -1).flatMap((seg, i) => [el('span', {}, '›'), el('button', { onclick: () => navigate('videos', vpath.slice(0, i + 1)) }, seg)]))
+    : null;
+  const body = el('div');
+  main.append(el('div', { class: 'viewhead' },
+    el('div', {}, ancestors, el('h1', {}, vpath.length ? vpath[vpath.length - 1] : 'Videos'),
+      el('div', { class: 'vcount' }, [node.count || !node.pcount ? plural(node.count, 'video') : '', node.pcount ? plural(node.pcount, 'photo') : ''].filter(Boolean).join(' · '))),
+    sortBy), body);
+
+  const fill = () => {
+    body.replaceChildren();
+    if (!vpath.length) { // "Continue Watching" for home videos lives here, not on the Home page
+      const cont = Object.entries(readProg()).filter(([id, p]) => videoById[id] && fracOf(p) > 0.02 && fracOf(p) < 0.95)
+        .sort((a, b) => b[1].u - a[1].u).slice(0, 20).map(([id]) => card(videoById[id]));
+      if (cont.length) {
+        const clear = el('button', { class: 'btn ghost small', onclick: () => {
+          if (!confirm('Clear Continue Watching for your home videos? (Your videos are not deleted.)')) return;
+          for (const [id, p] of Object.entries(readProg())) if (videoById[id] && fracOf(p) > 0) setProg(id, 0, p.d);
+          flushProg(); fill(); toast('Continue Watching cleared');
+        } }, 'Clear');
+        body.append(row('Continue Watching', cont, clear));
+      }
+    }
+    const allDirs = [...node.dirs.values()].sort(nodeSort[mode]);
+    // Big folders with a "Videos" and a "Photos" subfolder: those two come first, kept apart from everything else.
+    const kinds = ['video', 'photo'].map((k) => allDirs.find((d) => (k === 'video' ? isVideoDir(d.name) && d.count : isPhotoDir(d.name) && d.pcount))).filter(Boolean);
+    const dirs = allDirs.filter((d) => !kinds.includes(d));
+    const vids = [...node.videos].sort(vidSort[mode]);
+    const pics = [...node.photos].sort(vidSort[mode]);
+    if (kinds.length) {
+      body.append(el('h2', { class: 'vhead' }, 'In this folder'), el('div', { class: 'grid wide' }, kinds.map((d) => folderCard(d))));
+    }
+    if (dirs.length) {
+      if (vids.length || pics.length || kinds.length) body.append(el('h2', { class: 'vhead' }, kinds.length ? 'Other folders' : 'Folders'));
+      body.append(el('div', { class: 'grid wide' }, dirs.map((d) => folderCard(d))));
+    }
+    if (vids.length) {
+      // Horizontal and vertical videos are listed separately so you can tell them apart at a glance.
+      const vert = vids.filter((v) => v.orient === 'v'), flat = vids.filter((v) => v.orient !== 'v');
+      if (vert.length && flat.length) {
+        body.append(el('h2', { class: 'vhead' }, `Horizontal videos (${flat.length})`), el('div', { class: 'grid wide' }, flat.map((v) => card(v))));
+        body.append(el('h2', { class: 'vhead' }, `Vertical videos (${vert.length})`), el('div', { class: 'grid vgrid' }, vert.map((v) => card(v))));
+      } else {
+        if (dirs.length) body.append(el('h2', { class: 'vhead' }, vert.length ? 'Vertical videos' : 'Videos'));
+        body.append(el('div', { class: vert.length ? 'grid vgrid' : 'grid wide' }, vids.map((v) => card(v))));
+      }
+    }
+    if (pics.length) {
+      body.append(el('h2', { class: 'vhead' }, vids.length ? `Photos (${pics.length})` : 'Photos'),
+        el('div', { class: 'grid photos' }, pics.map((ph, i) => photoCard(ph, pics, i))));
+    }
+  };
+  fill();
+}
+
+function gridView(main, title, items, wide = false) {
+  const grid = el('div', { class: wide ? 'grid wide' : 'grid' });
+  const sortBy = el('select', { onchange: () => fill() },
+    el('option', { value: 'az' }, 'A – Z'), el('option', { value: 'added' }, 'Recently added'), el('option', { value: 'year' }, 'Year (newest)'));
+  const fill = () => {
+    const s = sortBy.value;
+    const sorted = [...items].sort(s === 'added' ? (a, b) => b.added - a.added : s === 'year' ? (a, b) => (b.year || 0) - (a.year || 0) : (a, b) => a.title.localeCompare(b.title));
+    grid.replaceChildren(...sorted.map((i) => card(i)));
+  };
+  main.append(el('div', { class: 'viewhead' }, el('h1', {}, `${title} (${items.length})`), title === 'Search' ? null : sortBy,
+    window.HFWatch && (title === 'Movies' || title === 'TV Shows')
+      ? el('button', { class: 'btn small', style: 'margin-left:auto', onclick: () => HFWatch.open(title === 'Movies' ? 'movie' : 'tv', { items, card, openDetail, play: playItem }) }, '🎲 Watchlist') : null,
+    title === 'Movies' && window.HFWishlist && (!lib.perms || lib.perms.movies !== false) ? el('button', { class: 'btn small', onclick: () => HFWishlist.open('movie') }, '♡ Wishlist') : null), grid);
+  fill();
+}
+
+function emptyState() {
+  const f = lib.folders;
+  const none = !f.movies.length && !f.tv.length && !f.videos.length;
+  if (!lib.local) {
+    return el('div', { class: 'empty' }, el('h1', {}, 'Nothing here yet'),
+      el('p', {}, 'HomeFlix on your computer has no videos yet. Open HomeFlix there, go to Settings (⚙), and add your movie and TV folders. Then come back and pull down to refresh.'));
+  }
+  return el('div', { class: 'empty' },
+    el('h1', {}, none ? 'Welcome! Let’s add your videos' : 'No videos found'),
+    el('p', {}, none
+      ? 'Tell HomeFlix which folders hold your movies and TV shows. It will scan them and build your library.'
+      : 'HomeFlix looked in your folders but didn’t find any video files. Check the folders in Settings.'),
+    !none ? el('p', { style: 'margin-top:14px' }, `Currently set: movies = ${f.movies.join(', ') || '(none)'} · tv = ${f.tv.join(', ') || '(none)'} · videos = ${f.videos.join(', ') || '(none)'}`) : null,
+    ...lib.warnings.map((w) => el('p', { style: 'margin-top:10px;color:#ffd27a' }, '⚠ ' + w)),
+    el('div', { class: 'btns' }, el('button', { class: 'btn primary', onclick: openSettings }, '⚙ Open Settings')));
+}
+
+function render() {
+  const main = $('#main');
+  main.replaceChildren();
+  document.querySelectorAll('#nav nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  $('#search').placeholder = view === 'videos' ? 'Search your videos…' : 'Search titles or genres…';
+  if (view === 'files') { $('#search').placeholder = ''; HFFiles.render(main); return; }
+  if (view === 'music') { $('#search').placeholder = 'Search your music…'; HFMusic.render(main, $('#search').value.trim().toLowerCase()); return; }
+  const noMovies = !lib.movies.length && !lib.shows.length;
+  if (noMovies && !lib.videos.length && !(view === 'videos' && lib.folders.videos.length)) { main.append(emptyState()); return; }
+  const q = $('#search').value.trim().toLowerCase();
+  if (view === 'videos') { videosView(main, q); return; } // home videos stay in their own tab: never mixed into Home, Movies, TV Shows or their search
+  if (noMovies) {
+    main.append(el('div', { class: 'empty' }, el('h1', {}, 'No movies or TV shows yet'),
+      el('p', {}, 'You only have home videos so far. They live in the Videos tab.'),
+      el('div', { class: 'btns' }, el('button', { class: 'btn primary', onclick: () => navigate('videos') }, 'Open Videos'))));
+    return;
+  }
+  if (q) {
+    const hits = [...lib.movies, ...lib.shows].filter((i) => i.title.toLowerCase().includes(q) || i.genres.some((g) => g.toLowerCase().includes(q)));
+    if (!hits.length) main.append(el('div', { class: 'empty' }, el('h1', {}, 'No results'), el('p', {}, `Nothing matches “${q}”.`)));
+    else gridView(main, 'Search', hits);
+  } else if (view === 'home') home(main);
+  else if (view === 'movies') gridView(main, 'Movies', lib.movies);
+  else gridView(main, 'TV Shows', lib.shows);
+}
+
+/* ---------- pick the right TMDB entry ---------- */
+function fixMatchBox(it) {
+  const box = el('div', { class: 'fixbox' });
+  const open = () => {
+    const q = el('input', { class: 'q', type: 'text', value: it.title, placeholder: 'Title' });
+    const y = el('input', { class: 'y', type: 'text', inputmode: 'numeric', value: it.year || '', placeholder: 'Year' });
+    const out = el('div', { class: 'cands' });
+    const msg = el('div', { class: 'fixmsg' }, 'Search for the right title, then click it.');
+    const choose = async (tmdbId) => {
+      msg.textContent = 'Updating…'; out.replaceChildren();
+      try {
+        const r = await fetch('/api/match', { method: 'POST', headers: POST, body: JSON.stringify({ id: it.id, tmdbId }) });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || 'Failed');
+        const keep = it.id;
+        imgBust = String(Date.now());
+        await load();
+        const fresh = movieById[keep] || showById[keep];
+        render();
+        if (fresh) openDetail(fresh); else closeModal();
+        toast(tmdbId == null ? 'Back to automatic matching' : 'Match updated');
+      } catch (e) { msg.textContent = 'Could not update: ' + e.message; }
+    };
+    const search = async () => {
+      const term = q.value.trim(); if (!term) return;
+      msg.textContent = 'Searching…'; out.replaceChildren();
+      try {
+        const r = await fetch(`/api/tmdb-search?kind=${it.type === 'tv' ? 'tv' : 'movie'}&q=${encodeURIComponent(term)}&year=${encodeURIComponent(y.value.trim())}`);
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || 'Search failed');
+        msg.textContent = j.results.length ? 'Click the right one:' : 'Nothing found. Try fewer words, or clear the year.';
+        out.replaceChildren(...j.results.map((c) => el('button', { class: 'cand', onclick: () => choose(c.tmdbId) },
+          c.poster ? el('img', { src: 'https://image.tmdb.org/t/p/w154' + c.poster, alt: '', loading: 'lazy' }) : el('div', { class: 'np' }),
+          el('div', {}, el('b', {}, `${c.title}${c.year ? ' (' + c.year + ')' : ''}`), el('span', {}, c.overview || 'No description')))));
+      } catch (e) { msg.textContent = e.message; }
+    };
+    const onKey = (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } e.stopPropagation(); };
+    q.onkeydown = onKey; y.onkeydown = onKey;
+    box.replaceChildren(
+      el('h3', {}, 'Wrong cover or info?'), msg,
+      el('div', { class: 'row2' }, q, y, el('button', { class: 'btn primary small', onclick: search }, 'Search')),
+      out,
+      el('div', { class: 'btns' },
+        it.pinned ? el('button', { class: 'btn ghost small', onclick: () => choose(null) }, 'Use automatic match') : null,
+        el('button', { class: 'btn ghost small', onclick: () => box.replaceChildren(btn) }, 'Cancel')));
+    q.focus(); q.select();
+    search();
+  };
+  const btn = el('button', { class: 'btn ghost small', onclick: open }, it.pinned ? '✎ Change match' : '✎ Fix match');
+  box.append(btn);
+  return box;
+}
+
+/* ---------- detail dialog ---------- */
+function openDetail(it) {
+  const modal = $('#modal');
+  const head = el('div', { class: 'dhead' }, el('h1', {}, it.title));
+  if (it.backdrop) head.style.backgroundImage = `url(${imgUrl(it.id, 'backdrop')})`;
+  else head.style.background = `linear-gradient(135deg,hsl(${hue(it.title)} 50% 26%),#15151d)`;
+
+  const body = el('div', { class: 'dbody' },
+    it.tagline ? el('div', { class: 'tagline' }, it.tagline) : null,
+    el('div', { class: 'dmeta' }, metaLine(it), it.genres.map((g) => el('span', { class: 'tag' }, g))),
+    el('div', { class: 'btns', style: 'margin-top:4px' }, el('button', { class: 'btn primary', onclick: () => playItem(it) }, '▶ ' + playLabel(it)), window.HFWatch ? HFWatch.button(it) : null),
+    it.overview ? el('p', { class: 'ov' }, it.overview) : null);
+
+  if (lib.admin && lib.hasTmdb) body.append(fixMatchBox(it));
+
+  if (it.type === 'tv') {
+    const list = el('div', { class: 'eps' });
+    const sel = el('select', { onchange: () => fill(+sel.value) },
+      it.seasons.map((s) => el('option', { value: s.season }, s.season === 0 ? 'Specials' : `Season ${s.season}`)));
+    const startSeason = (epById[nextUp(it).ep?.id] ? nextUp(it).ep.season : it.seasons[0].season);
+    sel.value = startSeason;
+    const fill = (n) => {
+      const s = it.seasons.find((x) => x.season === n);
+      list.replaceChildren(...s.episodes.map((ep) => {
+        const f = fracOf(getProg(ep.id));
+        const th = el('div', { class: 'th' });
+        if (ep.still) { const img = el('img', { src: imgUrl(ep.id, 'still'), loading: 'lazy', alt: '' }); img.onerror = () => img.remove(); th.append(img); }
+        if (f > 0.02) th.append(el('div', { class: 'bar' }, el('i', { style: `width:${Math.min(100, f * 100)}%` })));
+        const go = () => startPlayback(epEntry(it, ep));
+        return el('div', { class: 'ep', tabindex: 0, onclick: go, onkeydown: (e) => { if (e.key === 'Enter') go(); } },
+          el('div', { class: 'n' }, ep.episode), th,
+          el('div', { class: 'tx' }, el('b', {}, ep.title || `Episode ${ep.episode}`), ep.overview ? el('span', {}, ep.overview) : null),
+          el('div', { class: 'rt' }, fmtRuntime(ep.runtime)));
+      }));
+    };
+    fill(startSeason);
+    body.append(el('div', { class: 'seasonbar' }, el('h3', {}, 'Episodes'), sel), list);
+  }
+
+  modal.replaceChildren(el('div', { class: 'dialog' }, el('button', { class: 'close', onclick: closeModal, title: 'Close (Esc)' }, '✕'), head, body));
+  modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+  modal.classList.remove('hidden');
+  modal.scrollTop = 0;
+  document.body.classList.add('noscroll');
+}
+function closeModal() { $('#modal').classList.add('hidden'); if (!playerFull() && !viewerOpen()) document.body.classList.remove('noscroll'); }
+
+/* ---------- settings ---------- */
+/** Appearance: colours for the browser AND the phone app (the phone reads them from this computer). Applies at once. */
+const THEME_PRESETS = [
+  { id: 'blackred', name: 'Black & Red', bg: '#000000', panel: '#111111', accent: '#e50914' },
+  { id: 'blackblue', name: 'Black & Blue', bg: '#000000', panel: '#0d1117', accent: '#2f81f7' },
+  { id: 'blackgreen', name: 'Black & Green', bg: '#000000', panel: '#0e1411', accent: '#1db954' },
+  { id: 'blackpurple', name: 'Black & Purple', bg: '#000000', panel: '#120f18', accent: '#a855f7' },
+  { id: 'blackorange', name: 'Black & Orange', bg: '#000000', panel: '#16110c', accent: '#ff7a00' },
+  { id: 'blackpink', name: 'Black & Pink', bg: '#000000', panel: '#160d13', accent: '#ff3d9a' },
+  { id: 'classic', name: 'Classic dark grey', bg: '#0b0b10', panel: '#15151d', accent: '#e50914' },
+];
+function themeMix(a, b, t) {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const x = p(a), y = p(b);
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+function applyThemeNow(t) {
+  const r = document.documentElement.style;
+  r.setProperty('--bg', t.bg); r.setProperty('--panel', t.panel); r.setProperty('--panel2', themeMix(t.panel, '#ffffff', 0.07));
+  r.setProperty('--accent', t.accent); r.setProperty('--accent2', themeMix(t.accent, '#ffffff', 0.2));
+  r.setProperty('--text', t.text); r.setProperty('--muted', themeMix(t.text, t.bg, 0.45));
+}
+function appearanceSection() {
+  const box = el('div', { class: 'sset' }, el('h3', {}, 'Appearance'));
+  const cur = { preset: 'blackred', bg: '#000000', panel: '#111111', accent: '#e50914', text: '#f4f4f7' };
+  const inputs = {};
+  const chips = el('div', { class: 'pchips' });
+  let timer = null;
+  const save = (body) => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      try {
+        const r = await fetch('/api/theme', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-HomeFlix': '1' }, body: JSON.stringify(body) });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || 'Could not save');
+        hfToast('Saved. The phone app picks it up next time it connects.');
+      } catch (e) { hfToast(e.message || 'Could not save'); }
+    }, 350);
+  };
+  const paint = () => {
+    for (const k of ['bg', 'panel', 'accent', 'text']) if (inputs[k]) inputs[k].value = cur[k];
+    [...chips.children].forEach((c) => c.classList.toggle('on', c.dataset.id === cur.preset));
+    applyThemeNow(cur);
+  };
+  for (const p of THEME_PRESETS) {
+    const c = el('button', { class: 'pchip', 'data-id': p.id, onclick: () => { Object.assign(cur, { preset: p.id, bg: p.bg, panel: p.panel, accent: p.accent }); paint(); save({ preset: p.id, bg: p.bg, panel: p.panel, accent: p.accent }); } },
+      el('i', { style: `display:inline-block;width:12px;height:12px;border-radius:50%;background:${p.accent};margin-right:6px;vertical-align:-1px;border:1px solid #fff4` }), p.name);
+    chips.append(c);
+  }
+  const picker = (key, label) => {
+    const i = el('input', { type: 'color', style: 'width:44px;height:30px;border:0;background:none;padding:0;cursor:pointer' });
+    i.oninput = () => { cur[key] = i.value; cur.preset = 'custom'; paint(); save({ preset: 'custom', [key]: i.value }); };
+    inputs[key] = i;
+    return el('label', { class: 'chk', style: 'gap:8px' }, i, ' ' + label);
+  };
+  const reset = el('button', { class: 'btn ghost small', onclick: () => { Object.assign(cur, { preset: 'blackred', bg: '#000000', panel: '#111111', accent: '#e50914', text: '#f4f4f7' }); paint(); save({ reset: true }); } }, 'Back to black & red');
+  box.append(
+    el('div', { class: 'hint' }, 'Pick the look of HomeFlix. It changes here and in every browser at once, and the phone app copies it the next time it connects. Black & red is the default.'),
+    chips,
+    el('div', { class: 'ar', style: 'gap:18px;flex-wrap:wrap;margin-top:10px' }, picker('bg', 'Background'), picker('panel', 'Cards'), picker('accent', 'Accent'), picker('text', 'Text')),
+    el('div', { style: 'margin-top:10px' }, reset));
+  fetch('/api/theme').then((r) => r.json()).then((t) => { Object.assign(cur, { preset: t.preset, bg: t.bg, panel: t.panel, accent: t.accent, text: t.text }); paint(); }).catch(() => {});
+  return box;
+}
+
+/** Remote access: accounts, the on/off switch and the addresses to type into the phone. Applies at once (no Save needed). */
+function remoteSection() {
+  const box = el('div', { class: 'sset remote' });
+  const post = async (url, body) => {
+    const r = await fetch(url, { method: 'POST', headers: { 'X-HomeFlix': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Something went wrong');
+    return j;
+  };
+  const copy = (txt) => { try { navigator.clipboard.writeText(txt); toast('Copied'); } catch { prompt('Copy this:', txt); } };
+  async function draw() {
+    let d;
+    try { d = await (await fetch('/api/remote')).json(); } catch { box.replaceChildren(el('h3', {}, 'Remote access'), el('div', { class: 'hint' }, 'Could not load.')); return; }
+    const msg = el('div', { class: 'hint', style: 'color:#ff9a9a' });
+    const toggle = el('button', { class: 'btn small' + (d.enabled ? ' ghost' : ''), onclick: async () => {
+      try { await post('/api/remote', { enabled: !d.enabled }); toast(d.enabled ? 'Remote access is off' : 'Remote access is on'); setTimeout(draw, 900); }
+      catch (e) { msg.textContent = e.message; }
+    } }, d.enabled ? 'Turn off' : 'Turn on remote access');
+    const ts = d.tailscale || {};
+    const tsLine = !ts.installed ? 'Tailscale is not installed on this computer yet. See the setup guide (README) for the 3-minute install.'
+      : !ts.running ? 'Tailscale is installed but not signed in or not connected. Open Tailscale from the system tray and sign in.'
+      : 'Tailscale is connected on this computer.';
+    box.replaceChildren(...[
+      el('h3', {}, 'Remote access (phone, anywhere)'),
+      el('div', { class: 'hint' }, 'Lets your phone log in to this computer from anywhere. Only people with an account in the People list can get in. Videos stay on this computer and are streamed.'),
+      el('div', { class: 'hint' }, tsLine),
+      el('div', { class: 'frow', style: 'justify-content:space-between' }, el('span', {}, d.enabled ? '✅ Remote access is ON' : '⛔ Remote access is OFF'), toggle),
+      d.enabled ? el('div', {}, el('div', { class: 'hint' }, 'Type these into the phone app (Home and Away buttons):'),
+        ...(d.addresses.length ? d.addresses : [{ label: 'No network address found', url: '' }]).map((a) => el('div', { class: 'frow' },
+          el('span', { title: a.url }, `${a.label}: ${a.url}`), a.url ? el('button', { title: 'Copy', onclick: () => copy(a.url) }, '⧉') : null))) : null,
+      msg].filter(Boolean));
+  }
+  draw();
+  return box;
+}
+/** People (administrators): who can log in, what they may use. Works from any device. */
+const PERM_LABELS = [['movies', 'Movies'], ['tv', 'TV'], ['music', 'Music'], ['videos', 'Videos'], ['photos', 'Photos'], ['download', 'Downloads']];
+function agoText(ms) {
+  if (!ms) return 'Never';
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 90) return 'Just now';
+  if (s < 3600) return Math.round(s / 60) + ' min ago';
+  if (s < 86400) return Math.round(s / 3600) + ' h ago';
+  return Math.round(s / 86400) + ' d ago';
+}
+function peopleSection() {
+  const box = el('div', { class: 'sset people', id: 'people' });
+  const post = async (body) => {
+    const r = await fetch('/api/users', { method: 'POST', headers: { 'X-HomeFlix': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Something went wrong');
+    return j;
+  };
+  const permChips = (perms, onchange, locked) => el('div', { class: 'pchips' }, ...PERM_LABELS.map(([k, label]) => {
+    const cb = el('input', { type: 'checkbox', 'data-perm': k });
+    cb.checked = locked ? true : perms[k] !== false;
+    cb.disabled = !!locked;
+    if (onchange) cb.onchange = () => onchange(k, cb.checked, cb);
+    return el('label', { class: 'pchip' + (cb.checked ? ' on' : '') }, cb, label);
+  }));
+  async function draw(msgText) {
+    let d;
+    try { const r = await fetch('/api/users'); if (!r.ok) throw 0; d = await r.json(); } catch { box.replaceChildren(el('h3', {}, 'People'), el('div', { class: 'hint' }, 'Could not load.')); return; }
+    const msg = el('div', { class: 'hint', style: 'color:#ff9a9a', id: 'people-msg' }, msgText || '');
+    const act = async (body, ok) => { try { const j = await post(body); if (ok) toast(ok); draw(); return j; } catch (e) { msg.textContent = e.message; toast(e.message); } };
+    const rows = d.users.map((u) => {
+      const you = u.name.toLowerCase() === String(lib.user || '').toLowerCase() && !lib.local;
+      const perms = { ...u.perms };
+      return el('div', { class: 'person' + (u.disabled ? ' off' : ''), 'data-user': u.name },
+        el('div', { class: 'phead' },
+          el('b', {}, u.name + (you ? ' (you)' : '')),
+          el('span', { class: 'badge ' + (u.admin ? 'adm' : '') }, u.admin ? 'Admin' : 'Person'),
+          el('span', { class: 'badge ' + (u.disabled ? 'dis' : 'act') }, u.disabled ? 'Turned off' : 'Active'),
+          el('span', { class: 'hint seen' }, 'Last seen: ' + agoText(u.lastSeen))),
+        permChips(perms, async (k, v, cb) => {
+          perms[k] = v; cb.parentNode.classList.toggle('on', v);
+          try { await post({ action: 'setperms', name: u.name, perms: { [k]: v } }); toast(`${u.name}: ${k} ${v ? 'allowed' : 'blocked'}`); }
+          catch (e) { cb.checked = !v; cb.parentNode.classList.toggle('on', !v); msg.textContent = e.message; }
+        }, u.admin),
+        u.admin ? el('div', { class: 'hint' }, 'Administrators can use everything.') : null,
+        el('div', { class: 'pbtns' },
+          el('button', { class: 'btn ghost small', 'data-act': 'pw', onclick: () => { const np = prompt(`New password for ${u.name} (8 or more characters):`); if (np) act({ action: 'setpassword', name: u.name, password: np }, 'Password changed'); } }, 'Reset password'),
+          el('button', { class: 'btn ghost small', 'data-act': 'admin', onclick: () => act({ action: 'setadmin', name: u.name, admin: !u.admin }, u.admin ? 'No longer an administrator' : 'Now an administrator') }, u.admin ? 'Remove admin' : 'Make admin'),
+          el('button', { class: 'btn ghost small', 'data-act': 'disable', onclick: () => act({ action: 'disable', name: u.name, disabled: !u.disabled }, u.disabled ? 'Turned on' : 'Turned off') }, u.disabled ? 'Enable' : 'Disable'),
+          el('button', { class: 'btn ghost small danger', 'data-act': 'delete', onclick: () => { if (confirm(`Delete ${u.name}? They will be logged out everywhere and cannot log in again. Their watch history and playlists are kept.`)) act({ action: 'delete', name: u.name }, 'Deleted'); } }, 'Delete')));
+    });
+    const name = el('input', { type: 'text', placeholder: 'Name (for example Mom)', autocomplete: 'off', id: 'np-name' });
+    const pw = el('input', { type: 'password', placeholder: 'Password (8 or more characters)', autocomplete: 'new-password', id: 'np-pw' });
+    const adm = el('input', { type: 'checkbox', id: 'np-admin' });
+    const newPerms = {};
+    const chips = permChips({}, (k, v, cb) => { newPerms[k] = v; cb.parentNode.classList.toggle('on', v); });
+    const add = el('button', { class: 'btn small', id: 'np-add', onclick: async () => {
+      try { await post({ action: 'add', name: name.value.trim(), password: pw.value, admin: adm.checked, perms: { movies: true, tv: true, music: true, videos: true, photos: true, download: true, ...newPerms } }); toast('Person added'); draw(); }
+      catch (e) { msg.textContent = e.message; }
+    } }, 'Add person');
+    box.replaceChildren(
+      el('h3', {}, 'People'),
+      el('div', { class: 'hint' }, 'Everyone who can log in, and what each person may open. Changes apply right away. Administrators can use everything and manage this list.'),
+      ...(rows.length ? rows : [el('div', { class: 'fempty' }, 'No accounts yet. Make yours first. The first account is the administrator.')]),
+      el('h3', { style: 'margin-top:14px;font-size:14px' }, 'Add person'),
+      el('div', { class: 'ar' }, name, pw),
+      chips,
+      el('label', { class: 'hint', style: 'display:flex;gap:8px;align-items:center' }, adm, 'Administrator (can manage people, fix matches and delete photos)'),
+      add, msg);
+  }
+  draw();
+  return box;
+}
+async function openSettings() {
+  if (!lib.local) { // an administrator on another device: People only
+    const modal = $('#modal');
+    modal.replaceChildren(el('div', { class: 'dialog settings' }, el('h1', {}, 'Settings'), peopleSection(),
+      el('div', { class: 'sactions' }, el('button', { class: 'btn ghost small', onclick: closeModal }, 'Close'))));
+    modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+    modal.classList.remove('hidden'); modal.scrollTop = 0; document.body.classList.add('noscroll');
+    return;
+  }
+  let current;
+  try { current = await (await fetch('/api/config')).json(); } catch { toast('Could not load settings'); return; }
+  const st = { movie: [...current.movieFolders], tv: [...current.tvFolders], video: [...(current.videoFolders || [])], music: [...(current.musicFolders || [])] };
+  const nativePicker = !!(window.homeflix && window.homeflix.pickFolder);
+
+  const section = (key, label, hint) => {
+    const list = el('div', { class: 'folders' });
+    const draw = () => list.replaceChildren(...(st[key].length
+      ? st[key].map((p, i) => el('div', { class: 'frow' }, el('span', { title: p }, p),
+          el('button', { title: 'Remove', onclick: () => { st[key].splice(i, 1); draw(); } }, '✕')))
+      : [el('div', { class: 'fempty' }, 'No folders yet')]));
+    draw();
+    const add = async () => {
+      let p = nativePicker ? await window.homeflix.pickFolder() : prompt('Paste the full folder path (for example D:/Movies)');
+      p = (p || '').trim().replace(/\\/g, '/');
+      if (p && !st[key].includes(p)) { st[key].push(p); draw(); }
+    };
+    return el('div', { class: 'sset' }, el('h3', {}, label), el('div', { class: 'hint' }, hint), list,
+      el('button', { class: 'btn ghost small', onclick: add }, '＋ Add folder…'));
+  };
+
+  const keyInput = el('input', { type: 'text', value: current.tmdbApiKey || '', placeholder: 'Paste your TMDB API key (optional)', spellcheck: 'false', autocomplete: 'off' });
+  const musicLookupBox = el('input', { type: 'checkbox' }); musicLookupBox.checked = current.musicLookup !== false;
+  const saveBtn = el('button', { class: 'btn primary small' }, 'Save & scan');
+  saveBtn.onclick = async () => {
+    saveBtn.disabled = true; saveBtn.textContent = 'Scanning…';
+    try {
+      const r = await fetch('/api/config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-HomeFlix': '1' },
+        body: JSON.stringify({ movieFolders: st.movie, tvFolders: st.tv, videoFolders: st.video, musicFolders: st.music, musicLookup: musicLookupBox.checked, tmdbApiKey: keyInput.value }),
+      });
+      if (!r.ok) throw new Error();
+      closeModal();
+      await load();
+      toast(`Found ${lib.movies.length} movies and ${lib.shows.length} shows`);
+      pollStatus();
+    } catch { saveBtn.disabled = false; saveBtn.textContent = 'Save & scan'; toast('Could not save settings'); }
+  };
+
+  const modal = $('#modal');
+  modal.replaceChildren(el('div', { class: 'dialog settings' },
+    el('h1', {}, 'Settings'),
+    el('div', { class: 'hint' }, 'Videos are never copied or uploaded. HomeFlix just reads them from these folders.'),
+    section('movie', 'Movie folders', 'Folders that contain your movie files (subfolders are included).'),
+    section('tv', 'TV show folders', 'Folders that contain one folder per show, like “Breaking Bad/Season 1/…”.'),
+    section('video', 'Home video folders', 'Personal videos. They get their own Videos tab, keep your folder structure, are never looked up online, and use the preview picture from the video.'),
+    section('music', 'Music folders', 'Your songs (mp3, m4a, flac, wav, ogg and more). They get their own Music tab with albums, artists and playlists. Songs are read once; the first scan of a big collection can take a few minutes.'),
+    el('div', { class: 'sset' }, el('h3', {}, 'Covers & descriptions (optional)'),
+      el('div', { class: 'hint' }, 'Get a free API key at themoviedb.org → your account → Settings → API. HomeFlix then downloads posters, descriptions and ratings.'),
+      keyInput),
+    el('div', { class: 'sset' }, el('h3', {}, 'Music pictures'),
+      el('div', { class: 'hint' }, 'HomeFlix can fill in missing album covers and artist photos from Deezer, but only when the artist AND album name match exactly. Your own pictures always win (embedded art, cover.jpg, artist.jpg). Only the artist and album names are sent, never your files. You can switch it off for any single album or artist on its page.'),
+      el('label', { class: 'chk' }, musicLookupBox, ' Look up album covers and artist photos online')),
+    (lib && lib.admin) ? appearanceSection() : null,
+    remoteSection(),
+    peopleSection(),
+    el('div', { class: 'sactions' }, el('button', { class: 'btn ghost small', onclick: closeModal }, 'Cancel'), saveBtn)));
+  modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+  modal.classList.remove('hidden');
+  modal.scrollTop = 0;
+  document.body.classList.add('noscroll');
+}
+
+/* ---------- player ---------- */
+const pl = { entry: null, mode: 'direct', hls: null, lastSave: 0, idleTimer: null, audioTimer: null, autoTried: false };
+const V = () => $('#video');
+window.hfToast = toast;
+window.HFPauseVideo = () => { const v = V(); if (v && !v.paused) v.pause(); };
+// iPhones and iPads cannot open .mkv/.avi/etc. at all, so those go straight to the converter.
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const DIRECT_EXT = ['mp4', 'm4v', 'mov'];
+
+function startPlayback(entry, forceStart = null) {
+  if (window.HFMusic) HFMusic.pause();
+  $('#modal').classList.add('hidden');
+  setMini(false);
+  $('#player').classList.remove('hidden');
+  document.body.classList.add('noscroll');
+  pl.entry = entry;
+  
+  $('#ptitle').textContent = entry.title;
+  $('#psub').textContent = entry.sub || '';
+  $('#pnext').classList.toggle('hidden', !entry.next);
+  $('#perr').classList.add('hidden');
+  const p = getProg(entry.id);
+  const t = forceStart != null ? forceStart : (p && fracOf(p) > 0.02 && fracOf(p) < 0.95 ? p.t : 0);
+  loadSource(t, isApple && lib.ffmpeg && !DIRECT_EXT.includes(entry.ext) ? 'hls' : 'direct');
+  wake();
+}
+
+/* ---------- watch a video in a small window while browsing photos ---------- */
+const playerFull = () => { const P = $('#player'); return !P.classList.contains('hidden') && !P.classList.contains('mini'); };
+function setMini(on) {
+  const P = $('#player');
+  P.classList.toggle('mini', on);
+  document.body.classList.toggle('mini-on', on);
+  if (on) {
+    P.classList.remove('idle');
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (!viewerOpen()) document.body.classList.remove('noscroll'); // the page behind can be scrolled again
+  } else {
+    P.classList.remove('tall');
+    if (!P.classList.contains('hidden')) document.body.classList.add('noscroll');
+  }
+}
+/** Photos that belong with this video: the nearest folder above it (not the very top) that has photos in it or below it. */
+function photosNear(entry) {
+  const v = videoById[entry.id];
+  if (!v) return [];
+  for (let n = v.dir.length; n >= 1; n--) {
+    const base = v.dir.slice(0, n);
+    const hit = (lib.photos || []).filter((p) => base.every((seg, i) => p.dir[i] === seg));
+    if (hit.length) return hit.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+  }
+  return [];
+}
+function videoPlusPhotos() {
+  if (!pl.entry) return;
+  setMini(true);
+  const list = photosNear(pl.entry);
+  if (list.length) openViewer(list, 0);
+  else toast('No photos found next to this video. Open the Videos tab and pick any photos.');
+}
+
+function stopHls() { if (pl.hls) { pl.hls.destroy(); pl.hls = null; } }
+
+function playerFailed() {
+  const e = $('#perr');
+  e.textContent = pl.mode === 'hls'
+    ? 'Sorry, this file could not be converted for playback.'
+    : 'This device cannot play this file format. Convert it to .mp4 (H.264 + AAC), or use the HomeFlix desktop app, which can convert on the fly.';
+  e.classList.remove('hidden');
+}
+
+/** "direct" plays the file as-is (fast, any seeking). "hls" converts it in small pieces on the fly (any file, any device, still seekable). */
+function loadSource(t, mode, track = 0) {
+  const v = V();
+  stopHls();
+  pl.mode = mode;
+  pl.track = track;
+  v.replaceChildren();
+  const seekTo = () => { if (t > 0) v.addEventListener('loadedmetadata', () => { v.currentTime = t; }, { once: true }); };
+  if (mode === 'hls') {
+    const url = `/hls/${pl.entry.id}/index.m3u8${track ? '?a=' + track : ''}`;
+    if (isApple && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = url; seekTo(); }
+    else if (window.Hls && Hls.isSupported()) {
+      const h = new Hls({ startPosition: t > 0 ? t : -1, maxBufferLength: 30 });
+      pl.hls = h;
+      h.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) playerFailed(); });
+      h.loadSource(url);
+      h.attachMedia(v);
+    } else if (v.canPlayType('application/vnd.apple.mpegurl')) { v.src = url; seekTo(); }
+    else { playerFailed(); return; }
+  } else {
+    v.src = `/stream/${pl.entry.id}`;
+    seekTo();
+  }
+  if (pl.entry.subs) v.append(el('track', { kind: 'subtitles', label: 'Subtitles', srclang: 'en', src: `/subs/${pl.entry.id}` }));
+  v.play().catch(() => {});
+  watchAudio();
+}
+
+/* Some files (many .mkv with AC3 / DTS / TrueHD sound) play with picture but no sound, because this player cannot decode that sound.
+   If nothing is being decoded after a few seconds, switch to the converted stream (smooth, continuous sound), keeping the place. */
+function watchAudio() {
+  clearInterval(pl.audioTimer);
+  if (pl.mode !== 'direct' || !lib.ffmpeg) return;
+  const v = V();
+  if (!('webkitAudioDecodedByteCount' in v)) return;
+  let ticks = 0;
+  pl.audioTimer = setInterval(() => {
+    if (!pl.entry || v.paused || v.ended) return;
+    if (v.currentTime < 1.5) return;
+    if (v.webkitAudioDecodedByteCount > 0) { clearInterval(pl.audioTimer); return; }
+    if (++ticks < 2) return;
+    clearInterval(pl.audioTimer);
+    toast('Converting this file’s sound…');
+    loadSource(v.currentTime || 0, 'hls');
+  }, 1000);
+}
+const closeAudioMenu = () => $('#amenu').classList.add('hidden');
+function showSoundHelp() {
+  if (pl.entry && lib.ffmpeg && pl.mode !== 'hls') { toast('Converting the sound…'); loadSource(V().currentTime || 0, 'hls'); return; }
+  toast(pl.mode === 'hls' ? 'Already using the converted sound.' : 'Sound conversion needs ffmpeg (part of the desktop app).');
+}
+
+function saveProgress(force) {
+  const v = V();
+  if (!pl.entry) return;
+  const now = Date.now();
+  if (!force && now - pl.lastSave < 5000) return;
+  pl.lastSave = now;
+  const prev = getProg(pl.entry.id);
+  const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : (pl.entry.runtime ? pl.entry.runtime * 60 : (prev ? prev.d : 0));
+  const t = v.currentTime || 0;
+  if (t > 0 && dur) setProg(pl.entry.id, t, dur);
+}
+
+function closePlayer() {
+  closeAudioMenu();
+  saveProgress(true);
+  flushProg();
+  const v = V();
+  clearInterval(pl.audioTimer);
+  v.pause(); stopHls(); v.removeAttribute('src'); v.replaceChildren(); v.load();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  setMini(false);
+  $('#player').classList.add('hidden');
+  if (!viewerOpen()) document.body.classList.remove('noscroll');
+  pl.entry = null;
+  if (lib) render();
+}
+
+function wake() {
+  const P = $('#player');
+  P.classList.remove('idle');
+  clearTimeout(pl.idleTimer);
+  pl.idleTimer = setTimeout(() => { if (!V().paused) P.classList.add('idle'); }, 3000);
+}
+
+function setupPlayer() {
+  const v = V();
+  v.addEventListener('timeupdate', () => saveProgress(false));
+  v.addEventListener('pause', () => saveProgress(true));
+  v.addEventListener('ended', () => {
+    if (!pl.entry) return;
+    const d = pl.entry.runtime ? pl.entry.runtime * 60 : (v.duration || 1);
+    setProg(pl.entry.id, d, d);
+    if (pl.entry.next) { toast('Playing next episode…'); startPlayback(pl.entry.next(), 0); } else closePlayer();
+  });
+  v.addEventListener('error', () => {
+    if (!pl.entry || (!v.getAttribute('src') && !pl.hls)) return;
+    if (pl.mode === 'direct' && lib.ffmpeg) { toast('Converting this video so it can play…'); loadSource(v.currentTime || 0, 'hls'); return; }
+    playerFailed();
+  });
+  v.addEventListener('playing', () => $('#perr').classList.add('hidden'));
+  $('#pback').onclick = closePlayer;
+  $('#pclose').onclick = closePlayer;
+  $('#psound').onclick = showSoundHelp;
+  $('#pexpand').onclick = () => setMini(false);
+  V().addEventListener('loadedmetadata', () => $('#player').classList.toggle('tall', V().videoHeight > V().videoWidth));
+  $('#vclose').onclick = closeViewer;
+  $('#vdel').onclick = (e) => { e.stopPropagation(); askDelete(); };
+  $('#vyes').onclick = (e) => { e.stopPropagation(); doDelete(); };
+  $('#vno').onclick = (e) => { e.stopPropagation(); cancelDelete(); };
+  $('#vprev').onclick = (e) => { e.stopPropagation(); stepPhoto(-1); };
+  $('#vnext').onclick = (e) => { e.stopPropagation(); stepPhoto(1); };
+  $('#viewer').addEventListener('click', (e) => { if (e.target.id === 'viewer') closeViewer(); });
+  $('#pnext').onclick = () => { if (pl.entry?.next) { saveProgress(true); startPlayback(pl.entry.next(), 0); } };
+  $('#player').addEventListener('mousemove', wake);
+  $('#player').addEventListener('click', wake);
+}
+
+/* ---------- global events ---------- */
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') { if (e.key === 'Escape') e.target.blur(); return; }
+  const P = $('#player');
+  const shown = !P.classList.contains('hidden'), mini = P.classList.contains('mini');
+  if (viewerOpen() && !(shown && !mini)) { // photos in front; a small video window may keep playing
+    if (e.key === ' ' && shown && $('#vconfirm').classList.contains('hidden')) { const v = V(); v.paused ? v.play() : v.pause(); e.preventDefault(); return; }
+    if (!$('#vconfirm').classList.contains('hidden')) { // waiting for "delete this photo?"
+      if (e.key === 'Enter') { doDelete(); e.preventDefault(); }
+      else if (e.key === 'Escape') { cancelDelete(); e.preventDefault(); }
+      return;
+    }
+    if (e.key === 'Delete') { if (lib.admin) askDelete(); e.preventDefault(); return; }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') { stepPhoto(1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { stepPhoto(-1); e.preventDefault(); }
+    else if (e.key === 'Home') { VW.i = 0; showPhoto(); e.preventDefault(); }
+    else if (e.key === 'End') { VW.i = VW.list.length - 1; showPhoto(); e.preventDefault(); }
+    else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : $('#viewer').requestFullscreen?.(); }
+    else if (e.key === 'Escape') { if (!document.fullscreenElement) closeViewer(); }
+    return;
+  }
+  const playing = shown && !mini;
+  if (playing && e.key === 'Escape' && !$('#amenu').classList.contains('hidden')) { closeAudioMenu(); e.preventDefault(); return; }
+  if (playing) {
+    const v = V();
+    if (e.key === 'Escape') { if (!document.fullscreenElement) closePlayer(); }
+    else if (e.key === ' ') { e.preventDefault(); v.paused ? v.play() : v.pause(); }
+    else if (e.key === 'ArrowRight') { v.currentTime += 10; e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') { v.currentTime -= 10; e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { v.volume = Math.min(1, v.volume + 0.1); e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { v.volume = Math.max(0, v.volume - 0.1); e.preventDefault(); }
+    else if (e.key === 'm') v.muted = !v.muted;
+    else if (e.key === 'f') { document.fullscreenElement ? document.exitFullscreen() : $('#player').requestFullscreen?.(); }
+    wake();
+  } else if (e.key === 'Escape') closeModal();
+});
+window.addEventListener('scroll', () => $('#nav').classList.toggle('scrolled', window.scrollY > 30), { passive: true });
+const leaving = () => { if (pl.entry) saveProgress(true); flushProg(); };
+window.addEventListener('beforeunload', leaving);
+window.addEventListener('pagehide', leaving);
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { leaving(); return; }
+  // coming back to the app (phone): pick up anything watched on another device
+  if (!pl.entry && lib) { await loadProg(); if ((view === 'home' || view === 'videos') && !$('#search').value) render(); }
+});
+
+/** Go to a tab (and, in Videos, a folder). Uses the browser history so the Back button / iPhone swipe goes up a folder. */
+function navigate(v, path = [], push = true) {
+  view = v; vpath = path;
+  $('#search').value = '';
+  if (push) history.pushState({ view, vpath }, '');
+  if (lib) render();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('popstate', (e) => {
+  const s = e.state || { view: 'home', vpath: [] };
+  navigate(s.view, s.vpath || [], false);
+});
+history.replaceState({ view: 'home', vpath: [] }, '');
+document.querySelectorAll('#nav nav button').forEach((b) => b.onclick = () => navigate(b.dataset.view));
+$('#brand').onclick = () => navigate('home');
+let st; $('#search').addEventListener('input', () => { clearTimeout(st); st = setTimeout(() => { render(); window.scrollTo(0, 0); }, 150); });
+
+/* ---------- rescan + status ---------- */
+let lastReload = 0, wasBusy = false;
+async function pollStatus() {
+  let s;
+  try { s = await (await fetch('/api/status')).json(); } catch { return; }
+  const bar = $('#statusbar');
+  if (s.enriching) {
+    wasBusy = true;
+    bar.textContent = `Fetching covers & info… ${s.done}/${s.total}`;
+    bar.classList.add('show');
+    if (Date.now() - lastReload > 15000) { lastReload = Date.now(); await load(); }
+    setTimeout(pollStatus, 2000);
+  } else {
+    bar.classList.remove('show');
+    if (wasBusy) { wasBusy = false; lastReload = Date.now(); await load(); }
+    if (s.message) toast(s.message);
+  }
+}
+
+$('#rescan').onclick = async (e) => {
+  const b = e.currentTarget;
+  b.classList.add('spin');
+  try {
+    await fetch('/api/rescan' + (e.shiftKey ? '?refresh=1' : ''), { method: 'POST', headers: { 'X-HomeFlix': '1' } });
+    await load();
+    toast(`Found ${lib.movies.length} movies and ${lib.shows.length} shows`);
+    pollStatus();
+  } finally { b.classList.remove('spin'); }
+};
+
+$('#gear').onclick = openSettings;
+$('#logout').onclick = async () => { try { await fetch('/api/logout', { method: 'POST', headers: { 'X-HomeFlix': '1' } }); } catch {} location.href = '/'; };
+setupPlayer();
+loadProg().then(load).then(pollStatus);
+})();
+</script>
+</body>
+</html>

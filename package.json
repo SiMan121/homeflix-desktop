@@ -1,0 +1,74 @@
+{
+  "name": "homeflix",
+  "productName": "HomeFlix",
+  "version": "3.4.0",
+  "description": "Your own private Netflix-style app for the movies and TV shows on your computer",
+  "author": "HomeFlix",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "web": "node server.js",
+    "dist": "electron-builder --win nsis --publish never",
+    "release": "electron-builder --win nsis --publish always"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.3.0",
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^45.3.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.homeflix.app",
+    "productName": "HomeFlix",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "server.js",
+      "auth.js",
+      "music.js",
+      "fm.js",
+      "dl.js",
+      "wishlist.js",
+      "watchlist.js",
+      "public/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "HomeFlix"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "SiMan121",
+        "repo": "homeflix-desktop",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
